@@ -53,7 +53,10 @@ function entity(work: Row, type: PercentageEntityType): Row {
 }
 
 function operations(work: Row, type: PercentageEntityType): Row[] {
-  const result = entity(work, type).techProcesses?.operations;
+  const techProcess = entity(work, type).techProcesses;
+  if (techProcess === null) return [];
+
+  const result = techProcess?.operations;
   expect(Array.isArray(result), `${type}/${work.id}: operations`).toBe(true);
   return result.filter((operation: Row) => !operation.ban);
 }
@@ -218,7 +221,10 @@ async function taskFixture(request: APIRequestContext, type: PercentageEntityTyp
   for (const work of candidates.slice(0, 20)) {
     const tasks = ok(await api.entityTasks(request, type, work[type].id, token), 200, 'entity tasks');
     expect(Array.isArray(tasks), 'entity tasks').toBe(true);
-    if (tasks.length >= minTasks) return { work, tasks: tasks as Row[] };
+    // The API also returns parents added for grouping, without a position for this work.
+    const tasksForWork = (tasks as Row[]).filter(task =>
+      task.entityPositionId === work.id && task.productionOperationPosId > 0 && task.quantity > 0);
+    if (tasksForWork.length >= minTasks) return { work, tasks: tasksForWork };
   }
   throw new Error(`${type}: need production with ${minTasks} active task(s)${type === 'detal' ? '' : ' and specification children'}`);
 }

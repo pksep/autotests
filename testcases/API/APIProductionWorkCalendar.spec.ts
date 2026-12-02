@@ -61,16 +61,23 @@ export const runProductionWorkCalendarAPI = () => {
       future.setUTCDate(future.getUTCDate() + (8 - future.getUTCDay()) % 7);
       const monday = dateOnly(future);
       const saturday = addDays(monday, 5);
-      const resourceId = (index = 0) => typeWork === 'metall' ? equipmentIds[index] : userIds[index];
-      const readCalendar = async (request: APIRequestContext, index = 0): Promise<Row[]> => {
+      // ERP-1015: assigned metalworking and assembly operations both use the employee's calendar.
+      const calendarType = 'ass';
+      const assignedUserId = (index = 0) => userIds[index];
+      const readCalendar = async (
+        request: APIRequestContext,
+        index = 0,
+        resourceType: typeof typeWork = calendarType,
+      ): Promise<Row[]> => {
+        const resourceId = resourceType === 'ass' ? assignedUserId(index) : equipmentIds[index];
         const result = await tasks.getWorkloadByEntity(request, {
-          entityType: typeWork,
+          entityType: resourceType,
           range: { start: monday + ' 00:00:00', end: addDays(monday, 10) + ' 23:59:59' },
-          ...(typeWork === 'metall' ? { equipmentId: resourceId(index) } : { userId: resourceId(index) }),
+          ...(resourceType === 'ass' ? { userId: resourceId } : { equipmentId: resourceId }),
         }, token);
         const rows = ok(result);
         expect(Array.isArray(rows)).toBe(true);
-        const row = rows.find((item: Row) => Number(item.responsibleInfo?.id) === resourceId(index));
+        const row = rows.find((item: Row) => Number(item.responsibleInfo?.id) === resourceId);
         expect(row, 'Календарь отдельного тестового ресурса').toBeTruthy();
         expect(Array.isArray(row.workdays)).toBe(true);
         return row.workdays;
@@ -82,16 +89,13 @@ export const runProductionWorkCalendarAPI = () => {
       };
       const setDay = async (request: APIRequestContext, workDate: string, minutes: number) => {
         if (!originalDays.has(workDate)) originalDays.set(workDate, capacity(await readCalendar(request), workDate));
-        const dto = { entityType: typeWork, resourceId: resourceId(), workDate, minutes };
+        const dto = { entityType: calendarType, resourceId: assignedUserId(), workDate, minutes };
         expect(ok(await tasks.setResourceWorkday(request, dto, token))).toMatchObject(dto);
         await expect(async () => expect(capacity(await readCalendar(request), workDate)).toBe(minutes))
           .toPass({ timeout: 20000, intervals: [500, 1000] });
       };
       const setStart = async (request: APIRequestContext, date: string) => {
-        const time = local(date, '08:00');
-        ok(typeWork === 'metall'
-          ? await tasks.setStartTimeByEquipment(request, { equipmentId: resourceId(), time }, token)
-          : await tasks.setStartTimeByUser(request, { userId: resourceId(), time }, token));
+        ok(await tasks.setStartTimeByUser(request, { userId: assignedUserId(), time: local(date, '08:00') }, token));
       };
       const expectFinish = async (request: APIRequestContext, start: string, finish: string) => {
         await expect(async () => {
@@ -103,6 +107,7 @@ export const runProductionWorkCalendarAPI = () => {
           const row = result.allOperationPositions?.find((row: Row) => Number(row.productionTaskId) === currentTaskId)
             ?? result.allOperationPositions?.[0];
           expect(row, JSON.stringify(result)).toBeTruthy();
+          expect(row.userId, 'Исполнитель операции').toBe(assignedUserId());
           expect(Date.parse(row.startTime)).toBe(Date.parse(start));
           expect(Date.parse(row.calculateNeedsTime), JSON.stringify(row)).toBe(Date.parse(finish));
         }).toPass({ timeout: 30000, intervals: [500, 1000, 2000] });
@@ -216,7 +221,7 @@ export const runProductionWorkCalendarAPI = () => {
         currentTaskId = Number(ok(await tasks.createProductionTask(request, {
           dueDate: new Date(Date.now() + 86400000 * 7).toISOString(), typeWork, details_filters: {}, description: name,
           productionOperationPos: [{ id: planId, idx: 0, quantity: 10,
-            operationPositions: [{ operationId, employeeId: userIds[0], equipmentId: typeWork === 'metall' ? equipmentIds[0] : null }] }],
+            operationPositions: [{ operationId, employeeId: assignedUserId(), equipmentId: typeWork === 'metall' ? equipmentIds[0] : null }] }],
         }, token)).id);
         createdTaskIds.add(currentTaskId);
         expect(currentTaskId).toBeGreaterThan(0);
@@ -235,7 +240,7 @@ export const runProductionWorkCalendarAPI = () => {
         // Restore saved capacities even when an assertion or a write response failed.
         for (const [workDate, minutes] of originalDays) {
           try {
-            const dto = { entityType: typeWork, resourceId: resourceId(), workDate, minutes };
+            const dto = { entityType: calendarType, resourceId: assignedUserId(), workDate, minutes };
             ok(await tasks.setResourceWorkday(request, dto, token));
             expect(capacity(await readCalendar(request), workDate)).toBe(minutes);
             originalDays.delete(workDate);
@@ -253,7 +258,7 @@ export const runProductionWorkCalendarAPI = () => {
           try { ok(await action()); } catch (error) { errors.push(label + ': ' + String(error)); }
         };
         for (const [workDate, minutes] of originalDays) await clean('Календарь', () => tasks.setResourceWorkday(request,
-          { entityType: typeWork, resourceId: resourceId(), workDate, minutes }, token));
+          { entityType: calendarType, resourceId: assignedUserId(), workDate, minutes }, token));
         for (const id of createdTaskIds) await clean('ПЗ', () => tasks.banProductionTask(request, id, token));
         if (orderId) await clean('Заказ', () => orders.ban(request, orderId, token));
         if (operationId) await clean('Операция', () => operations.banOperation(request, operationId, token));
@@ -310,8 +315,9 @@ export const runProductionWorkCalendarAPI = () => {
       });
 
       test('отклоняет неверную длительность и дату без изменения календаря', async ({ request }) => {
-        const before = await readCalendar(request);
-        const dto = { entityType: typeWork, resourceId: resourceId(), workDate: monday, minutes: 480 };
+        const before = await readCalendar(request, 0, typeWork);
+        const resourceId = typeWork === 'ass' ? assignedUserId() : equipmentIds[0];
+        const dto = { entityType: typeWork, resourceId, workDate: monday, minutes: 480 };
         for (const invalid of [
           { minutes: -1 }, { minutes: 961 }, { minutes: 1.5 }, { minutes: '480' },
           { minutes: null }, { workDate: '2026-02-30' }, { workDate: 'bad-date' },
@@ -320,7 +326,7 @@ export const runProductionWorkCalendarAPI = () => {
           expect(result.status, JSON.stringify({ invalid, response: result.data })).toBe(400);
           expectErrorResponseContract(result);
         }
-        expect((await readCalendar(request)).map(day => [day.workDate, day.minutes]))
+        expect((await readCalendar(request, 0, typeWork)).map(day => [day.workDate, day.minutes]))
           .toEqual(before.map(day => [day.workDate, day.minutes]));
       });
     });
