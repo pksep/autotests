@@ -4,7 +4,6 @@ import { ProductsAPI } from '../../pages/API/APIProducts';
 import { API_CONST } from '../../lib/Constants/APIConstants';
 import logger from '../../lib/utils/logger';
 import {
-  clientErrorCodes,
   expectApiContract,
   expectClientError,
   expectMissingResource,
@@ -15,9 +14,10 @@ import {
   getRows,
   successCodes,
   expectRowsResponse,
+  expectStatusIn,
 } from '../../lib/helpers/APIAssertions';
 import { eventually, getAuthToken, uniqueApiSuffix } from '../../lib/helpers/APITestUtils';
-import { expectParentChildReference } from '../../lib/helpers/APIDataInvariants';
+
 
 type ApiResult = {
   status: number;
@@ -76,7 +76,7 @@ const assembleOperationPaginationDto = (overrides: Record<string, unknown> = {})
   page: 0,
   operationId: null,
   searchString: '',
-  status: 'all',
+  status: 'Все',
   byParents: byParents(),
   byOrder: byOrder(),
   sort: [],
@@ -97,7 +97,7 @@ const assembleComingDto = (overrides: Record<string, unknown> = {}) => ({
 const assemblePlanDto = (overrides: Record<string, unknown> = {}) => ({
   page: 0,
   searchString: '',
-  type: 'all',
+  type: 'product',
   byParents: byParents(),
   byOrder: byOrder(),
   isShowDeactivate: false,
@@ -264,7 +264,7 @@ const findAnyAssemble = async (request: any, accessToken?: string): Promise<ApiR
 
 const expectRowsAndCount = (response: ApiResult, maxRows?: number) => {
   expectNoServerError(response);
-  if (clientErrorCodes.includes(response.status)) return;
+  expectStatusIn(response, successCodes);
 
   expect(successCodes).toContain(response.status);
   expectPaginationContract(response.data, maxRows);
@@ -342,26 +342,20 @@ export const runAssembleAPINew = () => {
     test('возвращает основные страницы сборки без серверных ошибок', async ({ request }) => {
       const main = await assembleAPI.getAllAssembleWithPagination(request, assemblePaginationDto(), accessToken);
       expectNoServerError(main);
-      if (!clientErrorCodes.includes(main.status)) {
-        expect(successCodes).toContain(main.status);
-        expect(getCount(main.data), JSON.stringify(main.data)).toBeGreaterThanOrEqual(0);
-        expectRowsResponse(main.data);
-        firstAssemble = getRows(main.data).find((row) => row.id);
-      }
+      expect(successCodes).toContain(main.status);
+      expect(getCount(main.data), JSON.stringify(main.data)).toBeGreaterThanOrEqual(0);
+      expectRowsResponse(main.data);
+      firstAssemble = getRows(main.data).find((row) => row.id);
 
       const sclad = await assembleAPI.getAllAssembleWithPaginationSclad(request, assembleScladPaginationDto(), accessToken);
       expectNoServerError(sclad);
-      if (!clientErrorCodes.includes(sclad.status)) {
-        expect(successCodes).toContain(sclad.status);
-        expect(getCount(sclad.data), JSON.stringify(sclad.data)).toBeGreaterThanOrEqual(0);
-      }
+      expect(successCodes).toContain(sclad.status);
+      expect(getCount(sclad.data), JSON.stringify(sclad.data)).toBeGreaterThanOrEqual(0);
 
       const complects = await assembleAPI.getActualAssembleOrders(request, accessToken);
       expectNoServerError(complects);
-      if (!clientErrorCodes.includes(complects.status)) {
-        expect(successCodes).toContain(complects.status);
-        expectRowsResponse(complects.data);
-      }
+      expect(successCodes).toContain(complects.status);
+      expectRowsResponse(complects.data);
     });
 
     test('возвращает приход, план, операции и наборы без серверных ошибок', async ({ request }) => {
@@ -369,9 +363,11 @@ export const runAssembleAPINew = () => {
       expectApiContract(coming, { shape: 'pagination' });
       expectRowsAndCount(coming, 100);
 
-      const plan = await assembleAPI.getAllAssemblePlan(request, assemblePlanDto(), accessToken);
-      expectApiContract(plan, { shape: 'pagination' });
-      expectRowsAndCount(plan);
+      for (const type of ['product', 'cbed']) {
+        const plan = await assembleAPI.getAllAssemblePlan(request, assemblePlanDto({ type }), accessToken);
+        expectApiContract(plan, { shape: 'pagination' });
+        expectRowsAndCount(plan);
+      }
 
       const operations = await assembleAPI.getOperationPagination(request, assembleOperationPaginationDto(), accessToken);
       expectApiContract(operations, { shape: 'pagination' });
@@ -388,10 +384,8 @@ export const runAssembleAPINew = () => {
         accessToken,
       );
       expectNoServerError(main);
-      if (!clientErrorCodes.includes(main.status)) {
-        expect(successCodes).toContain(main.status);
-        expectPaginationContract(main.data, 1);
-      }
+      expect(successCodes).toContain(main.status);
+      expectPaginationContract(main.data, 1);
 
       const kits = await assembleAPI.getComplectKitPagination(
         request,
@@ -399,10 +393,8 @@ export const runAssembleAPINew = () => {
         accessToken,
       );
       expectNoServerError(kits);
-      if (!clientErrorCodes.includes(kits.status)) {
-        expect(successCodes).toContain(kits.status);
-        expectPaginationContract(kits.data, 25);
-      }
+      expect(successCodes).toContain(kits.status);
+      expectPaginationContract(kits.data, 25);
     });
 
 
@@ -422,33 +414,25 @@ export const runAssembleAPINew = () => {
 
       const kitsByAssembly = await assembleAPI.getComplectKitByAssembly(request, assembleId, accessToken);
       expectNoServerError(kitsByAssembly);
-      if (!clientErrorCodes.includes(kitsByAssembly.status)) {
-        expect(successCodes).toContain(kitsByAssembly.status);
-        expectRowsResponse(kitsByAssembly.data);
-      }
+      expect(successCodes).toContain(kitsByAssembly.status);
+      expectRowsResponse(kitsByAssembly.data);
 
       const activeKits = await assembleAPI.getActiveKitsCountById(request, parent.id, parent.type, accessToken);
       expectNoServerError(activeKits);
-      if (!clientErrorCodes.includes(activeKits.status)) {
-        expect(successCodes).toContain(activeKits.status);
-        expect(Number(activeKits.data), JSON.stringify(activeKits.data)).toBeGreaterThanOrEqual(0);
-      }
+      expect(successCodes).toContain(activeKits.status);
+      expect(Number(activeKits.data), JSON.stringify(activeKits.data)).toBeGreaterThanOrEqual(0);
 
       const valueByEntity = await assembleAPI.countValueByEntity(request, parent.id, parent.type, accessToken);
       expectNoServerError(valueByEntity);
-      if (!clientErrorCodes.includes(valueByEntity.status)) {
-        expect(successCodes).toContain(valueByEntity.status);
-        expect(valueByEntity.data, JSON.stringify(valueByEntity.data)).toBeTruthy();
-      }
+      expect(successCodes).toContain(valueByEntity.status);
+      expect(valueByEntity.data, JSON.stringify(valueByEntity.data)).toBeTruthy();
     });
 
     test('возвращает счетчики и относительные связи наборов без серверных ошибок', async ({ request }) => {
       const disactiveAll = await assembleAPI.getDisactiveKitsCount(request, 'all', accessToken);
       expectNoServerError(disactiveAll);
-      if (!clientErrorCodes.includes(disactiveAll.status)) {
-        expect(successCodes).toContain(disactiveAll.status);
-        expect(Number(disactiveAll.data), JSON.stringify(disactiveAll.data)).toBeGreaterThanOrEqual(0);
-      }
+      expect(successCodes).toContain(disactiveAll.status);
+      expect(Number(disactiveAll.data), JSON.stringify(disactiveAll.data)).toBeGreaterThanOrEqual(0);
 
     });
   });

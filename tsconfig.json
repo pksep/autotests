@@ -10,6 +10,7 @@
     "forceConsistentCasingInFileNames": true,
     "outDir": "./dist"
   },
+  "exclude": ["node_modules", "unit/server", "output"],
   "include": [
       "**/*.ts" // This will include all .ts files in the current directory and subdirectories
   ]

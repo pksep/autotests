@@ -1,11 +1,15 @@
 import { APIRequestContext, expect, test } from '@playwright/test';
+import { createAssemblyTaskFixture } from '../../lib/helpers/APIAssemblyTaskFixture';
+import { successCodes } from '../../lib/helpers/APIAssertions';
 import { getAuthToken } from '../../lib/helpers/APITestUtils';
 import { PercentagesAPI, PercentageEntityType } from '../../pages/API/APIPercentages';
+import { StockOrderAPI } from '../../pages/API/APIStockOrder';
 
 type Row = Record<string, any>;
 type Result = { status: number; data: any };
 type Need = { key: string; quantity: number; free: number };
 const api = new PercentagesAPI();
+const stockOrders = new StockOrderAPI(null);
 const types: PercentageEntityType[] = ['detal', 'cbed', 'product'];
 const lists = [
   { field: 'listCbed', response: 'cbed', stock: 'cbed' },
@@ -71,6 +75,11 @@ function completed(operation: Row): number {
 
 function ratio(done: number, required: number): number {
   return required > 0 ? Math.round(100 * Math.min(1, Math.max(0, done / required))) : 0;
+}
+
+function completionFromDeficit(required: number, deficit: number): number {
+  expect(deficit, 'Дефицит в сводке записывается неположительным числом').toBeLessThanOrEqual(0);
+  return deficit === 0 ? 100 : Math.min(ratio(required + deficit, required), 99);
 }
 
 function remaining(work: Row): number {
@@ -231,7 +240,7 @@ async function taskFixture(request: APIRequestContext, type: PercentageEntityTyp
 
 async function checkComplectation(request: APIRequestContext, type: PercentageEntityType, source: Row, token: string,
   needs: Need[], required: number, collected: number,
-  context: { productionTaskId?: number; requiredQuantity?: number } = {}) {
+  context: Parameters<PercentagesAPI['children']>[4] = {}) {
   const label = `${type}/${source.id}, task=${context.productionTaskId ?? 'all'}, required=${required}, collected=${collected}`;
   const children = ok(await api.children(request, type, source.id, token, context), 201, label + ': children');
   const spec = specification(source, type);
@@ -253,15 +262,30 @@ async function checkComplectation(request: APIRequestContext, type: PercentageEn
       expect(percentage(child.percentCompletion, childLabel), childLabel).toBe(ratio(covered, required * item.quantity));
     }
   }
-  const actual = ok(await api.percent(request, type, source.id, token, context), 200, label + ': header');
+  const { productionTaskId, requiredQuantity } = context;
+  const actual = ok(await api.percent(request, type, source.id, token, { productionTaskId, requiredQuantity }), 200, label + ': header');
   expect(percentage(actual, label + ': header percentage'), label).toBe(readiness(needs, required, collected));
+  return children;
 }
 
 export const runPercentagesAPI = () => {
   test.describe('API: проценты на страницах и в модальных окнах', () => {
     test.describe.configure({ mode: 'default', timeout: 180000 });
     let token = '';
+    const cleanup: { label: string; action: (request: APIRequestContext) => Promise<Result> }[] = [];
     test.beforeAll(async ({ request }) => { token = await getAuthToken(request); });
+    test.afterEach(async ({ request }) => {
+      const failures: string[] = [];
+      for (const { label, action } of cleanup.splice(0).reverse()) {
+        try {
+          const result = await action(request);
+          if (!successCodes.includes(result.status)) failures.push(`${label}: HTTP ${result.status}`);
+        } catch (error) {
+          failures.push(`${label}: ${String(error)}`);
+        }
+      }
+      expect(failures, 'Очистка тестового набора, ПЗ, заказа и складского остатка').toEqual([]);
+    });
 
     for (const type of types) {
       test(`${type}: страница — готовность по последней операции и оставшемуся количеству`, async ({ request }) => {
@@ -300,14 +324,23 @@ export const runPercentagesAPI = () => {
       });
 
       test(`${type}: модалка — переключение ПЗ A → B → A → общий режим`, async ({ request }) => {
-        const { work, tasks } = await taskFixture(request, type, token, 2);
+        const assemblyFixture = type !== 'detal'
+          ? await createAssemblyTaskFixture(request, type, token, (label, action) => cleanup.push({ label, action }))
+          : undefined;
+        const { work, tasks } = assemblyFixture ?? await taskFixture(request, type, token, 2);
+        const completionContext = assemblyFixture ? { includeProductionCompletion: true } : {};
         const source = entity(work, type);
         const needs = await needsFor(request, type, source, token);
         const kits = await kitsByTask(request, type, work, tasks, token);
+        if (assemblyFixture) expect([...kits.values()].reduce((sum, quantity) => sum + quantity, 0)).toBe(1);
         const taskNeeds = new Map<number, Need[]>();
         const snapshots = new Map<number, string>();
+        const summary = assemblyFixture
+          ? ok(await api.ordersSummary(request, 'detal', assemblyFixture.detailId, token), 200, 'Сводка заказов тестовой детали')
+          : undefined;
+        const completionByTask = new Map<number, number>();
         for (const task of [tasks[0], tasks[1], tasks[0]]) {
-          const context = { productionTaskId: task.id };
+          const context = { ...completionContext, productionTaskId: task.id };
           const position = work.production_operation_pos.find((pos: Row) => pos.id === task.productionOperationPosId);
           expect(Boolean(position), `task ${task.id}: production position`).toBe(true);
           expect(numeric(task.quantity, 'selected task quantity')).toBe(position.quantity);
@@ -331,10 +364,44 @@ export const runPercentagesAPI = () => {
             allocated = await needsForTask(request, token, needs, task.id);
             taskNeeds.set(task.id, allocated);
           }
-          await checkComplectation(request, type, source, token, allocated, task.quantity, kits.get(task.id) ?? 0, context);
+          const children = await checkComplectation(request, type, source, token, allocated, task.quantity, kits.get(task.id) ?? 0, context);
+          if (assemblyFixture) {
+            // Каждое тестовое ПЗ содержит только одного родителя, поэтому строка сводки относится целиком к нему.
+            const rows = (summary.rows as Row[]).filter(row => row.parentPTNumber === task.id);
+            expect(rows, `Строка сводки для ПЗ ${task.id}`).toHaveLength(1);
+            const [child] = children.detal;
+            expect(child.id).toBe(assemblyFixture.detailId);
+            const required = task.quantity * child.quantityPerAssembly;
+            const deficit = numeric(rows[0].deficit, `Дефицит по ПЗ ${task.id}`);
+            const label = `Процент выполнения для ПЗ ${task.id}`;
+            const actual = percentage(child.productionCompletionPercent, label);
+            expect(actual, label).toBe(completionFromDeficit(required, deficit));
+            if (kits.get(task.id)) {
+              const remaining = numeric(rows[0].parentPTNeed, 'Потребность из сводки после вычета набора');
+              expect(remaining).toBeLessThan(required);
+              expect(actual, 'Процент выполнения рассчитан на исходную потребность ПЗ').not.toBe(completionFromDeficit(remaining, deficit));
+            }
+            if (completionByTask.has(task.id)) expect(actual, 'Возврат к ПЗ A восстанавливает процент выполнения').toBe(completionByTask.get(task.id));
+            completionByTask.set(task.id, actual);
+          }
         }
         const total = tasks.reduce((sum: number, task: Row) => sum + task.quantity, 0);
-        await checkComplectation(request, type, source, token, needs, total, collectedKits(work, type));
+        const children = await checkComplectation(request, type, source, token, needs, total, collectedKits(work, type), completionContext);
+        if (assemblyFixture) {
+          expect(new Set(completionByTask.values()).size, 'Остаток распределён между ПЗ с разным покрытием').toBe(2);
+          const orders = ok(await stockOrders.getItemsByEntity(request, 'detal', assemblyFixture.detailId, token, true),
+            200, 'Заказы склада родителей тестовой детали');
+          expect(Array.isArray(orders)).toBe(true);
+          const parentOrders = (orders as Row[]).filter(row => row.entityId === source.id && row.type === type);
+          expect(parentOrders).toHaveLength(1);
+          const required = numeric(parentOrders[0].needForOrder, 'Оставшаяся потребность по ЗС');
+          const deficit = numeric(parentOrders[0].deficitForOrder, 'Дефицит по ЗС');
+          expect(required).toBeGreaterThan(total);
+          const [child] = children.detal;
+          const completion = percentage(child.productionCompletionPercent, 'Процент выполнения в общем режиме');
+          expect(completion).toBe(completionFromDeficit(required, deficit));
+          expect(completion, 'Два столбца используют разные знаменатели').not.toBe(child.percentCompletion);
+        }
       });
 
       test(`${type}: модалка — нулевое, дробное и заданное количество имеет приоритет`, async ({ request }) => {

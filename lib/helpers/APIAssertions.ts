@@ -8,6 +8,7 @@ export type ApiResult = {
   headers?: Record<string, string>;
   method?: string;
   url?: string;
+  durationMs?: number;
 };
 
 export const successCodes = API_CONST.STATUS_CODE_VALIDATION.SUCCESS_CODES;
@@ -50,6 +51,7 @@ export const formatApiExpectation = (
   context ? `Context: ${context}` : undefined,
   response.method ? `Method: ${response.method}` : undefined,
   response.url ? `Endpoint: ${response.url}` : undefined,
+  response.durationMs === undefined ? undefined : `Duration: ${response.durationMs} ms`,
   `Expected: ${expected}`,
   `Actual: ${actual ?? `HTTP ${response.status}; body: ${formatBody(response.data)}`}`,
 ].filter(Boolean).join('\n');
@@ -199,15 +201,10 @@ export const expectApiContract = (
     schemaContext?: string;
   } = {},
 ) => {
-  expectNoServerError(response);
+  // Positive contracts must never turn an authentication/validation failure green.
+  // Negative scenarios use expectClientError/expectMissingResource explicitly.
+  expectStatusIn(response, options.successCodesOverride ?? successCodes);
   expectJsonResponseHeaders(response);
-
-  if (clientErrorCodes.includes(response.status)) {
-    expectErrorResponseContract(response);
-    return;
-  }
-
-  expect(options.successCodesOverride ?? successCodes, JSON.stringify(response.data)).toContain(response.status);
 
   if (options.shape === 'array') {
     expectArrayResponse(response.data);

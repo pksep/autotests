@@ -41,21 +41,19 @@ export const runQueuesAPINew = () => {
       await expectHtmlPage(response);
     });
 
-    test('[maintenance] POST /api/queues/clean-completed требует авторизацию или выполняет clean без 5xx', async ({ request }) => {
+    test('[maintenance] POST /api/queues/clean-completed отклоняет очистку без авторизации', async ({ request }) => {
       const response = await request.post(cleanCompletedUrl(), {
-        headers: { Accept: 'text/html' },
+        headers: { Accept: 'text/html', Cookie: '', Authorization: '' },
       });
 
       expectNoServerError(response);
 
-      if (authRequiredStatuses.includes(response.status())) {
-        return;
-      }
-
-      expect([200, 201, 204]).toContain(response.status());
-
-      if (response.status() !== 204) {
-        await expectHtmlPage(response);
+      expect(authRequiredStatuses).toContain(response.status());
+      const body = await response.json();
+      expect(typeof body.message).toBe('string');
+      if (response.status() === 403) {
+        expect(body.code).toBe('PERMISSION_DENIED');
+        expect(body.requiredPermissions).toEqual([{ resource: 'settings.backups', action: 'create' }]);
       }
     });
   });

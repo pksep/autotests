@@ -2,7 +2,13 @@ import { test, expect } from '@playwright/test';
 import { RolesAPI } from '../../pages/API/APIRoles';
 import { API_CONST } from '../../lib/Constants/APIConstants';
 import logger from '../../lib/utils/logger';
-import { clientErrorCodes, expectNoServerError, expectClientError, getRows, successCodes } from '../../lib/helpers/APIAssertions';
+import {
+  expectNoServerError,
+  expectClientError,
+  getRows,
+  successCodes,
+  expectStatusIn,
+} from '../../lib/helpers/APIAssertions';
 import { eventually, getAuthToken, uniqueApiSuffix } from '../../lib/helpers/APITestUtils';
 
 type ApiRow = Record<string, any>;
@@ -68,14 +74,13 @@ export const runRolesAPINew = () => {
       expectNoServerError(cleanup);
     });
 
-    test('создает роль, проверяет уникальность и читает ее по name/id/активному списку', async ({ request }) => {
+    test('создает роль, проверяет уникальность и находит её по имени и id в активном списке', async ({ request }) => {
       roleName = `API Role ${uniqueApiSuffix('role')}`;
 
       const uniqueBefore = await rolesAPI.checkRoleNameUnique(request, { name: roleName }, accessToken);
       expectNoServerError(uniqueBefore);
-      if (!clientErrorCodes.includes(uniqueBefore.status)) {
-        expect(Number(uniqueBefore.data), JSON.stringify(uniqueBefore.data)).toBe(0);
-      }
+      expectStatusIn(uniqueBefore, successCodes);
+      expect(Number(uniqueBefore.data), JSON.stringify(uniqueBefore.data)).toBe(0);
 
       const create = await rolesAPI.createRole(request, rolePayload(roleName), 'api-roles', accessToken);
       expectNoServerError(create);
@@ -85,23 +90,8 @@ export const runRolesAPINew = () => {
 
       const uniqueAfter = await rolesAPI.checkRoleNameUnique(request, { name: roleName }, accessToken);
       expectNoServerError(uniqueAfter);
-      if (!clientErrorCodes.includes(uniqueAfter.status)) {
-        expect(Number(uniqueAfter.data), JSON.stringify(uniqueAfter.data)).toBe(roleId);
-      }
-
-      const byName = await rolesAPI.getRoleByName(request, roleName, accessToken);
-      expectNoServerError(byName);
-      if (!clientErrorCodes.includes(byName.status)) {
-        expect(successCodes).toContain(byName.status);
-        expect(byName.data.id, JSON.stringify(byName.data)).toBe(roleId);
-      }
-
-      const byId = await rolesAPI.getRoleById(request, String(roleId), accessToken);
-      expectNoServerError(byId);
-      if (!clientErrorCodes.includes(byId.status)) {
-        expect(successCodes).toContain(byId.status);
-        expect(byId.data.id, JSON.stringify(byId.data)).toBe(roleId);
-      }
+      expectStatusIn(uniqueAfter, successCodes);
+      expect(Number(uniqueAfter.data), JSON.stringify(uniqueAfter.data)).toBe(roleId);
 
       const createdInList = await findActiveRoleByName(request, roleName, accessToken);
       expect(createdInList, `Role ${roleName} was not found in active list after create`).toBeTruthy();
@@ -176,15 +166,9 @@ export const runRolesAPINew = () => {
       }
     });
 
-    test('не раскрывает серверные ошибки для несуществующих ролей', async ({ request }) => {
-      const byName = await rolesAPI.getRoleByName(request, 'api-role-no-match-999999999', accessToken);
-      expectNoServerError(byName);
-
-      const byId = await rolesAPI.getRoleById(request, '999999999', accessToken);
-      expectNoServerError(byId);
-
+    test('отклоняет архивирование несуществующей роли', async ({ request }) => {
       const remove = await rolesAPI.deleteRole(request, '999999999', 'api-roles', accessToken);
-      expectNoServerError(remove);
+      expectClientError(remove, [400, 404]);
     });
 
     test('отклоняет невалидные payload без 5xx', async ({ request }) => {

@@ -4,7 +4,6 @@ import logger from '../../lib/utils/logger';
 import {
   expectApiContract,
   expectArrayResponse,
-  expectNoServerError,
   expectClientError,
   expectErrorResponseContract,
   expectUnauthorizedOrForbidden,
@@ -85,13 +84,16 @@ export const runSettingsAPINew = () => {
 
       const missingName = `api-missing-${uniqueApiSuffix('dump')}.dump`;
       const download = await settingsAPI.downloadDb(request, missingName, accessToken);
-      expectApiContract(download);
+      expectClientError(download, [404]);
+      expectErrorResponseContract(download);
 
       const drop = await settingsAPI.dropDumpDB(request, missingName, accessToken);
-      expectApiContract(drop);
+      expectClientError(drop, [404]);
+      expectErrorResponseContract(drop);
 
       const load = await settingsAPI.loadDumpDb(request, missingName, false, accessToken);
-      expectApiContract(load);
+      expectClientError(load, [404]);
+      expectErrorResponseContract(load);
     });
 
     // Временно пропущен: изменение и восстановление inaction возвращают HTTP 403 вместо 200.

@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { RackAPI } from '../../pages/API/APIRack';
 import logger from '../../lib/utils/logger';
-import { clientErrorCodes, expectClientError, expectNoServerError, expectPaginationContract, successCodes } from '../../lib/helpers/APIAssertions';
+import { expectClientError, expectNoServerError, expectPaginationContract, successCodes } from '../../lib/helpers/APIAssertions';
 import { getAuthToken } from '../../lib/helpers/APITestUtils';
 
 const rackAPI = new RackAPI(null);
@@ -37,10 +37,8 @@ export const runRackAPINew = () => {
     test('возвращает пагинацию стеллажей со стабильной структурой', async ({ request }) => {
       const response = await rackAPI.getAllRacks(request, paginationDto(), accessToken);
       expectNoServerError(response);
-      if (!clientErrorCodes.includes(response.status)) {
-        expect(successCodes, JSON.stringify(response.data)).toContain(response.status);
-        expectPaginationContract(response.data);
-      }
+      expect(successCodes, JSON.stringify(response.data)).toContain(response.status);
+      expectPaginationContract(response.data);
     });
 
     // Временно пропущен: DELETE отсутствующего стеллажа возвращает HTTP 500 SAVE_RESULT_UNKNOWN.

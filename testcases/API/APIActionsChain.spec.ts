@@ -2,12 +2,12 @@ import { test, expect } from '@playwright/test';
 import { ActionsAPI } from '../../pages/API/APIActions';
 import { ActionsChainAPI } from '../../pages/API/APIActionsChain';
 import {
-  clientErrorCodes,
   expectMissingResource,
   expectNoServerError,
   expectValidationError,
   getRows,
   successCodes,
+  expectStatusIn,
 } from '../../lib/helpers/APIAssertions';
 import { getAuthToken } from '../../lib/helpers/APITestUtils';
 import logger from '../../lib/utils/logger';
@@ -34,18 +34,16 @@ export const runActionsChainAPINew = () => {
         accessToken,
       );
       expectNoServerError(actions);
-      test.skip(clientErrorCodes.includes(actions.status), 'Actions API недоступен для поиска исходного действия.');
+      expectStatusIn(actions, successCodes);
 
       const action = getRows<Record<string, any>>(actions.data).find((row) => row.id);
       test.skip(!action, 'В dev-базе нет действий для проверки actions-chain.');
 
       const chain = await actionsChainAPI.getChilds(request, Number(action!.id), accessToken);
       expectNoServerError(chain);
-      if (!clientErrorCodes.includes(chain.status)) {
-        expect(successCodes, JSON.stringify(chain.data)).toContain(chain.status);
-        expect(chain.data?.id, JSON.stringify(chain.data)).toBeTruthy();
-        expect(Array.isArray(chain.data?.child_actions ?? []), JSON.stringify(chain.data)).toBe(true);
-      }
+      expect(successCodes, JSON.stringify(chain.data)).toContain(chain.status);
+      expect(chain.data?.id, JSON.stringify(chain.data)).toBeTruthy();
+      expect(Array.isArray(chain.data?.child_actions ?? []), JSON.stringify(chain.data)).toBe(true);
     });
 
     test.describe('Actions Chain API: defensive-сценарии', () => {

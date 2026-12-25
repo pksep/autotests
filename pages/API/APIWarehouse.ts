@@ -5,7 +5,7 @@ import logger from '../../lib/utils/logger';
 
 /** `api/sclad/*` — Nest `ScladController` on sep_erp_server. */
 export class WarehouseAPI extends APIPageObject {
-  constructor(page: Page) {
+  constructor(page: Page | null) {
     super(page);
   }
 

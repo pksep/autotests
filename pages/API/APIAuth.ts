@@ -62,6 +62,13 @@ export class AuthAPI extends APIPageObject {
     });
   }
 
+  async checkToken(request: APIRequestContext, accessToken: string) {
+    return this.apiRequest(request, 'POST', ENV.API_BASE_URL + 'api/auth/check', {
+      accessToken,
+      data: { token: accessToken },
+    });
+  }
+
   /**
    * Refresh access and refresh tokens using a valid refresh token
    * @param request APIRequestContext

@@ -2,7 +2,16 @@ import { test, expect } from '@playwright/test';
 import { CommentsAPI } from '../../pages/API/APIComments';
 import { API_CONST } from '../../lib/Constants/APIConstants';
 import logger from '../../lib/utils/logger';
-import { clientErrorCodes, expectApiContract, expectNoServerError, expectClientError, expectRowsResponse, getRows, successCodes } from '../../lib/helpers/APIAssertions';
+import {
+  clientErrorCodes,
+  expectApiContract,
+  expectNoServerError,
+  expectClientError,
+  expectRowsResponse,
+  getRows,
+  successCodes,
+  expectStatusIn,
+} from '../../lib/helpers/APIAssertions';
 import { eventually, getAuthToken, uniqueApiSuffix } from '../../lib/helpers/APITestUtils';
 
 const commentsAPI = new CommentsAPI(null);
@@ -71,10 +80,8 @@ export const runCommentsAPINew = () => {
     test('читает комментарии по entity без серверных ошибок', async ({ request }) => {
       const response = await commentsAPI.getByEntity(request, 'cbed', 999999999, 0, 5, accessToken);
       expectNoServerError(response);
-      if (!clientErrorCodes.includes(response.status)) {
-        expect(successCodes).toContain(response.status);
-        expectRowsResponse(response.data);
-      }
+      expect(successCodes).toContain(response.status);
+      expectRowsResponse(response.data);
     });
 
     test('обрабатывает неизвестный thread без падения suite', async ({ request }) => {
@@ -98,13 +105,11 @@ export const runCommentsAPINew = () => {
           accessToken,
         );
         expectNoServerError(create);
-        if (clientErrorCodes.includes(create.status)) {
-          test.skip(true, `POST /api/comments/create is not available on this environment: ${create.status}`);
-        }
+        expectStatusIn(create, successCodes);
 
         expect(successCodes, JSON.stringify(create.data)).toContain(create.status);
         id = getCommentId(create.data);
-        test.skip(!id, `Created comment id was not returned: ${JSON.stringify(create.data)}`);
+        expect(id, 'Созданный комментарий должен вернуть идентификатор').toBeTruthy();
         expectCommentContent(create.data, content, create.data);
 
         const createdInEntity = await eventually(async () => {
@@ -118,10 +123,8 @@ export const runCommentsAPINew = () => {
         if (threadId) {
           const createdInThread = await commentsAPI.getByThread(request, threadId, accessToken);
           expectNoServerError(createdInThread);
-          if (!clientErrorCodes.includes(createdInThread.status)) {
-            expect(successCodes, JSON.stringify(createdInThread.data)).toContain(createdInThread.status);
-            expectCommentContent(findCommentById(createdInThread.data, id as string), content, createdInThread.data);
-          }
+          expect(successCodes, JSON.stringify(createdInThread.data)).toContain(createdInThread.status);
+          expectCommentContent(findCommentById(createdInThread.data, id as string), content, createdInThread.data);
         }
 
         const update = await commentsAPI.updateComment(request, id as string, { content: updatedContent }, accessToken);

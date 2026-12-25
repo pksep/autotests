@@ -6,6 +6,7 @@ dotenv.config({ path: path.resolve(__dirname, '.env') });
 
 import { ENV } from './config';
 import { apiSuites } from './testSuiteConfig.api';
+import { API_REQUEST_TIMEOUT_MS } from './lib/helpers/APIRequestTiming';
 
 const isParallel = process.env.TEST_SUITE === 'parallel' || ENV.TEST_SUITE === 'parallel';
 const selectedSuiteKey = process.env.TEST_SUITE || ENV.TEST_SUITE;
@@ -24,7 +25,9 @@ export default defineConfig({
     baseURL: process.env.BASE_URL || ENV.BASE_URL, //setgit a this in your config.ts
     headless: ENV.HEADLESS, //set this in your config.ts
     viewport: { width: 1920, height: 830 },
-    actionTimeout: 10000,
+    // Playwright's request fixture inherits actionTimeout. Give API suites their
+    // HTTP budget, including direct request calls; browser suites keep 10 seconds.
+    actionTimeout: isApiSuite ? API_REQUEST_TIMEOUT_MS : 10000,
     ignoreHTTPSErrors: true,
     screenshot: 'only-on-failure',
     // API testing specific settings
@@ -49,7 +52,7 @@ export default defineConfig({
       ignoreHTTPSErrors: true,
     },
   },
-  testIgnore: 'repo-at-single-U001/**',
+  testIgnore: ['repo-at-single-U001/**', '**/output/**'],
   projects: [
     {
       name: 'SEP ERP',

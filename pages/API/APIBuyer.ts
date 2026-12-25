@@ -92,16 +92,6 @@ export class BuyerAPI extends APIPageObject {
     return this.result(response);
   }
 
-  async getBuyers(request: APIRequestContext, light = true, accessToken?: string) {
-    logger.info(`Getting buyers light=${light}`);
-
-    const response = await request.get(this.base() + `/light/${light}`, {
-      headers: { compress: 'no-compress', ...this.authHeaders(this.token(accessToken)) },
-    });
-
-    return this.result(response);
-  }
-
   async getById(request: APIRequestContext, id: number, accessToken?: string) {
     logger.info(`Getting buyer by id: ${id}`);
 

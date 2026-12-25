@@ -1,12 +1,13 @@
 import { test, expect } from '@playwright/test';
+import { AuthorizationAPI } from '../../pages/API/APIAuthorization';
 import { DetailsAPI } from '../../pages/API/APIDetails';
 import { MetaloworkingAPI } from '../../pages/API/APIMetaloworking';
 import { OperationAPI } from '../../pages/API/APIOperation';
 import { API_CONST } from '../../lib/Constants/APIConstants';
 import logger from '../../lib/utils/logger';
 import {
-  clientErrorCodes,
   expectApiContract,
+  expectStatusIn,
   expectClientError,
   expectValidationError,
   expectErrorResponseContract,
@@ -17,7 +18,7 @@ import {
   successCodes,
   expectRowsResponse,
 } from '../../lib/helpers/APIAssertions';
-import { eventually, getAuthToken, uniqueApiSuffix } from '../../lib/helpers/APITestUtils';
+import { eventually, getAuthToken } from '../../lib/helpers/APITestUtils';
 
 type ApiResult = {
   status: number;
@@ -248,22 +249,9 @@ export const runMetaloworkingAPINew = () => {
     test.describe.configure({ timeout: 90000 });
 
     let accessToken: string | undefined;
-    let firstMetaloworking: ApiRow | undefined;
 
     test.beforeAll(async ({ request }) => {
       accessToken = await getAuthToken(request);
-    });
-
-    test('возвращает основную страницу металлообработки без серверных ошибок', async ({ request }) => {
-      const response = await metaloworkingAPI.getPagination(request, metaloworkingPaginationDto(), accessToken);
-
-      expectNoServerError(response);
-      if (!clientErrorCodes.includes(response.status)) {
-        expect(successCodes).toContain(response.status);
-        expect(getCount(response.data), JSON.stringify(response.data)).toBeGreaterThanOrEqual(0);
-        expectRowsResponse(response.data);
-        firstMetaloworking = getRows(response.data).find((row) => row.id);
-      }
     });
 
     const existingMetalOperationId = async (request: Parameters<typeof operationAPI.getTypeOperations>[0]) => {
@@ -273,6 +261,15 @@ export const runMetaloworkingAPINew = () => {
       expect(type, 'Для проверки списка нужен действующий тип операции металлообработки').toBeTruthy();
       return Number(type!.id);
     };
+
+    test('возвращает основную страницу металлообработки без серверных ошибок', async ({ request }) => {
+      const response = await metaloworkingAPI.getPagination(request, metaloworkingPaginationDto(), accessToken);
+
+      expectNoServerError(response);
+      expect(successCodes).toContain(response.status);
+      expect(getCount(response.data), JSON.stringify(response.data)).toBeGreaterThanOrEqual(0);
+      expectRowsResponse(response.data);
+    });
 
     test('возвращает страницы прихода, операций и комплектации металлообработки', async ({ request }) => {
       const operationId = await existingMetalOperationId(request);
@@ -389,10 +386,19 @@ export const runMetaloworkingAPINew = () => {
         { id: 999999999, numberOrder: '', myKolvo: 0, description: '', detalId: 999999999 },
         accessToken,
       );
-      expectApiContract(invalidUpdate);
+      expectClientError(invalidUpdate, [400, 404, 422]);
 
+      const permissions = await new AuthorizationAPI(null).getMyPermissions(request, accessToken);
+      expectStatusIn(permissions, [200]);
+      const canUpdate = permissions.data.permissions.some((permission: ApiRow) =>
+        permission.resource_code === 'production.metalworking' && permission.action === 'update');
       const comback = await metaloworkingAPI.comback(request, 999999999, accessToken);
-      expectApiContract(comback);
+      if (canUpdate) {
+        expectClientError(comback, [400, 404]);
+      } else {
+        expectClientError(comback, [403]);
+        expect(comback.data).toMatchObject({ code: 'PERMISSION_DENIED', requiredPermissions: [{ resource: 'production.metalworking', action: 'update' }] });
+      }
 
     });
 

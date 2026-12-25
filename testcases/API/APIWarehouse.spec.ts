@@ -4,7 +4,6 @@ import { MaterialsAPI } from '../../pages/API/APIMaterials';
 import { API_CONST } from '../../lib/Constants/APIConstants';
 import logger from '../../lib/utils/logger';
 import {
-  clientErrorCodes,
   expectApiContract,
   expectClientError,
   expectNoServerError,
@@ -19,7 +18,6 @@ import {
 import { eventually, getAuthToken, uniqueApiSuffix } from '../../lib/helpers/APITestUtils';
 import { expectNonNegativeQuantities } from '../../lib/helpers/APIDataInvariants';
 import {
-  arrayOf,
   paginationOf,
   warehouseRemainResponseSchema,
 } from '../../lib/helpers/APIContractSchemas';
@@ -208,13 +206,11 @@ export const runWarehouseAPINew = () => {
         const response = await waitForWarehouseRemains(request, remainsDto(type), accessToken);
         expectNoServerError(response);
 
-        if (!clientErrorCodes.includes(response.status)) {
-          expect(successCodes).toContain(response.status);
-          expectApiContract(response, { shape: 'pagination', schema: paginationOf(warehouseRemainResponseSchema) });
-          expect(getCount(response.data), JSON.stringify(response.data)).toBeGreaterThanOrEqual(0);
-          expectRowsResponse(response.data);
-          expectNonNegativeQuantities(getRows<ApiRow>(response.data));
-        }
+        expect(successCodes).toContain(response.status);
+        expectApiContract(response, { shape: 'pagination', schema: paginationOf(warehouseRemainResponseSchema) });
+        expect(getCount(response.data), JSON.stringify(response.data)).toBeGreaterThanOrEqual(0);
+        expectRowsResponse(response.data);
+        expectNonNegativeQuantities(getRows<ApiRow>(response.data));
       }
     });
 
@@ -226,12 +222,10 @@ export const runWarehouseAPINew = () => {
       );
 
       expectNoServerError(response);
-      if (!clientErrorCodes.includes(response.status)) {
-        expect(successCodes).toContain(response.status);
-        expectApiContract(response, { shape: 'pagination', schema: paginationOf(warehouseRemainResponseSchema) });
-        expect(getCount(response.data), JSON.stringify(response.data)).toBe(0);
-        expect(getRows(response.data)).toEqual([]);
-      }
+      expect(successCodes).toContain(response.status);
+      expectApiContract(response, { shape: 'pagination', schema: paginationOf(warehouseRemainResponseSchema) });
+      expect(getCount(response.data), JSON.stringify(response.data)).toBe(0);
+      expect(getRows(response.data)).toEqual([]);
     });
 
     test('пагинация остатков поддерживает граничные значения page/pageSize', async ({ request }) => {
@@ -241,12 +235,10 @@ export const runWarehouseAPINew = () => {
         accessToken,
       );
       expectNoServerError(firstPage);
-      if (!clientErrorCodes.includes(firstPage.status)) {
-        expect(successCodes).toContain(firstPage.status);
-        expectApiContract(firstPage, { shape: 'pagination', schema: paginationOf(warehouseRemainResponseSchema) });
-        expectPaginationContract(firstPage.data, 1);
-        expectNonNegativeQuantities(getRows<ApiRow>(firstPage.data));
-      }
+      expect(successCodes).toContain(firstPage.status);
+      expectApiContract(firstPage, { shape: 'pagination', schema: paginationOf(warehouseRemainResponseSchema) });
+      expectPaginationContract(firstPage.data, 1);
+      expectNonNegativeQuantities(getRows<ApiRow>(firstPage.data));
 
       const farPage = await waitForWarehouseRemains(
         request,
@@ -254,11 +246,9 @@ export const runWarehouseAPINew = () => {
         accessToken,
       );
       expectNoServerError(farPage);
-      if (!clientErrorCodes.includes(farPage.status)) {
-        expect(successCodes).toContain(farPage.status);
-        expectPaginationContract(farPage.data, 5);
-        expectNonNegativeQuantities(getRows<ApiRow>(farPage.data));
-      }
+      expect(successCodes).toContain(farPage.status);
+      expectPaginationContract(farPage.data, 5);
+      expectNonNegativeQuantities(getRows<ApiRow>(farPage.data));
     });
 
     test('возвращает историю ревизий без серверных ошибок', async ({ request }) => {
@@ -266,12 +256,10 @@ export const runWarehouseAPINew = () => {
         const response = await warehouseAPI.getRevisionHistory(request, revisionDto(type), accessToken);
         expectNoServerError(response);
 
-        if (!clientErrorCodes.includes(response.status)) {
-          expect(successCodes).toContain(response.status);
-          expect(getCount(response.data), JSON.stringify(response.data)).toBeGreaterThanOrEqual(0);
-          expectRowsResponse(response.data);
-          expectSortedDescendingByKnownDate(getRows(response.data));
-        }
+        expect(successCodes).toContain(response.status);
+        expect(getCount(response.data), JSON.stringify(response.data)).toBeGreaterThanOrEqual(0);
+        expectRowsResponse(response.data);
+        expectSortedDescendingByKnownDate(getRows(response.data));
       }
     });
 
@@ -292,10 +280,8 @@ export const runWarehouseAPINew = () => {
         accessToken,
       );
       expectNoServerError(needsByParents);
-      if (!clientErrorCodes.includes(needsByParents.status)) {
-        expect(successCodes).toContain(needsByParents.status);
-        expectNonNegativeQuantities(getRows<ApiRow>(needsByParents.data));
-      }
+      expect(successCodes).toContain(needsByParents.status);
+      expectNonNegativeQuantities(getRows<ApiRow>(needsByParents.data));
 
     });
   });

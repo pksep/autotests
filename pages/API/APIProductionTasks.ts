@@ -12,6 +12,10 @@ export class ProductionTasksAPI extends APIPageObject {
   private base = () => ENV.API_BASE_URL + 'api/production-task';
   private onlineBoardBase = () => ENV.API_BASE_URL + 'api/online-board';
 
+  getRecalculationStatus(request: APIRequestContext, accessToken?: string) {
+    return this.apiRequest(request, 'GET', ENV.API_BASE_URL + 'api/production-recalculation/status', { accessToken });
+  }
+
   private token(accessToken?: string) {
     return accessToken && accessToken !== 'invalid_user' && !/^\d+$/.test(accessToken) ? accessToken : undefined;
   }

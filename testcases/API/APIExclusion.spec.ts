@@ -2,7 +2,15 @@ import { test, expect } from '@playwright/test';
 import { ExclusionAPI } from '../../pages/API/APIExclusion';
 import { API_CONST } from '../../lib/Constants/APIConstants';
 import logger from '../../lib/utils/logger';
-import { clientErrorCodes, expectNoServerError, expectClientError, expectPaginationContract, getRows, successCodes } from '../../lib/helpers/APIAssertions';
+import {
+  clientErrorCodes,
+  expectNoServerError,
+  expectClientError,
+  expectPaginationContract,
+  getRows,
+  successCodes,
+  expectStatusIn,
+} from '../../lib/helpers/APIAssertions';
 import { eventually, getAuthToken, uniqueApiSuffix } from '../../lib/helpers/APITestUtils';
 import { expectRepeatOperationRejectedOrIdempotent } from '../../lib/helpers/APIDataInvariants';
 
@@ -123,9 +131,7 @@ export const runExclusionAPINew = () => {
 
       const create = await exclusionAPI.createExclusion(request, exclusionPayload(suffix), accessToken);
       expectNoServerError(create);
-      if (clientErrorCodes.includes(create.status)) {
-        test.skip(true, `POST /api/exclusion is not available on this environment: ${create.status}`);
-      }
+      expectStatusIn(create, successCodes);
 
       expect(successCodes, JSON.stringify(create.data)).toContain(create.status);
 
@@ -179,10 +185,8 @@ export const runExclusionAPINew = () => {
 
       const byId = await exclusionAPI.getExclusionById(request, currentExclusionId, accessToken);
       expectNoServerError(byId);
-      if (!clientErrorCodes.includes(byId.status)) {
-        expect(successCodes, JSON.stringify(byId.data)).toContain(byId.status);
-        expect(byId.data?.ban, JSON.stringify(byId.data)).toBe(true);
-      }
+      expect(successCodes, JSON.stringify(byId.data)).toContain(byId.status);
+      expect(byId.data?.ban, JSON.stringify(byId.data)).toBe(true);
 
       const secondArchive = await exclusionAPI.banExclusionById(request, currentExclusionId, accessToken);
       expectNoServerError(secondArchive);
@@ -218,10 +222,8 @@ export const runExclusionAPINew = () => {
     test('возвращает страницу исключений со стабильной структурой', async ({ request }) => {
       const response = await exclusionAPI.getExclusionPagination(request, paginationDto(), accessToken);
       expectNoServerError(response);
-      if (!clientErrorCodes.includes(response.status)) {
-        expect(successCodes, JSON.stringify(response.data)).toContain(response.status);
-        expectPaginationContract(response.data);
-      }
+      expect(successCodes, JSON.stringify(response.data)).toContain(response.status);
+      expectPaginationContract(response.data);
     });
 
     test('обрабатывает неизвестный id без 5xx', async ({ request }) => {

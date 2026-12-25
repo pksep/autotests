@@ -3,8 +3,6 @@ import { DetailsAPI } from '../../pages/API/APIDetails';
 import { API_CONST } from '../../lib/Constants/APIConstants';
 import logger from '../../lib/utils/logger';
 import {
-  clientErrorCodes,
-  expectApiContract,
   expectClientError,
   expectErrorResponseContract,
   expectArrayResponse,
@@ -287,13 +285,11 @@ export const runDetailsAPINew = () => {
         accessToken,
       );
       expectNoServerError(remainsAfterUpdate);
-      if (!clientErrorCodes.includes(remainsAfterUpdate.status)) {
-        expect(successCodes).toContain(remainsAfterUpdate.status);
-        expect(
-          getRows<DetailLike>(remainsAfterUpdate.data).some((row) => row.id === createdDetailId),
-          JSON.stringify(remainsAfterUpdate.data),
-        ).toBe(true);
-      }
+      expect(successCodes).toContain(remainsAfterUpdate.status);
+      expect(
+        getRows<DetailLike>(remainsAfterUpdate.data).some((row) => row.id === createdDetailId),
+        JSON.stringify(remainsAfterUpdate.data),
+      ).toBe(true);
     });
 
     test('возвращает include, отгрузки и техпроцесс для обновленной детали без серверных ошибок', async ({ request }) => {
@@ -301,10 +297,8 @@ export const runDetailsAPINew = () => {
 
       const includeResponse = await detailsAPI.getDetailFiles(request, String(createdDetailId), accessToken);
       expectNoServerError(includeResponse);
-      if (!clientErrorCodes.includes(includeResponse.status)) {
-        expect(successCodes).toContain(includeResponse.status);
-        expect(includeResponse.data?.id, JSON.stringify(includeResponse.data)).toBe(createdDetailId);
-      }
+      expect(successCodes).toContain(includeResponse.status);
+      expect(includeResponse.data?.id, JSON.stringify(includeResponse.data)).toBe(createdDetailId);
 
       const shipments = await detailsAPI.getDetailShipmentsAndOrders(request, createdDetailId as number, accessToken);
       expectNoServerError(shipments);
@@ -394,10 +388,8 @@ export const runDetailsAPINew = () => {
         accessToken,
       );
       expectNoServerError(farPage);
-      if (!clientErrorCodes.includes(farPage.status)) {
-        expect(successCodes).toContain(farPage.status);
-        expectPaginationContract(farPage.data, 5);
-      }
+      expect(successCodes).toContain(farPage.status);
+      expectPaginationContract(farPage.data, 5);
     });
 
     test('include детали обрабатывает пустой и неизвестный include без 5xx', async ({ request }) => {
@@ -427,10 +419,8 @@ export const runDetailsAPINew = () => {
 
       const operations = await detailsAPI.getOperationInclude(request, detailPaginationDto({ isSortedByOperations: true }), accessToken);
       expectNoServerError(operations);
-      if (!clientErrorCodes.includes(operations.status)) {
-        expect(successCodes).toContain(operations.status);
-        expect(operations.data, JSON.stringify(operations.data)).toBeTruthy();
-      }
+      expect(successCodes).toContain(operations.status);
+      expect(operations.data, JSON.stringify(operations.data)).toBeTruthy();
     });
 
     test('проверка уникальности обозначения обрабатывает защитные payload без 5xx', async ({ request }) => {
@@ -475,8 +465,8 @@ export const runDetailsAPINew = () => {
         '999999999',
         accessToken,
       );
-      expectApiContract(addFile);
-      if (clientErrorCodes.includes(addFile.status)) expectErrorResponseContract(addFile);
+      expectClientError(addFile, [400, 404, 422]);
+      expectErrorResponseContract(addFile);
 
       const deleteResponse = await detailsAPI.deleteDetail(request, '999999999', testUserId, accessToken);
       expectClientError(deleteResponse);

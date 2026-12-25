@@ -7,7 +7,6 @@ import { API_CONST } from '../../lib/Constants/APIConstants';
 import logger from '../../lib/utils/logger';
 import {
   ApiResult,
-  clientErrorCodes,
   expectNoServerError,
   expectClientError,
   expectPaginationContract,
@@ -15,6 +14,7 @@ import {
   getRows,
   serverErrorCodes,
   successCodes,
+  expectStatusIn,
 } from '../../lib/helpers/APIAssertions';
 import { eventually, getAuthToken, uniqueApiSuffix } from '../../lib/helpers/APITestUtils';
 
@@ -364,7 +364,7 @@ export const runProviderDeliveriesAPINew = () => {
 
       const byId = await deliveriesAPI.getDeliveryById(request, deliveryId, accessToken);
       expectNoServerError(byId);
-      if (!clientErrorCodes.includes(byId.status)) {
+      {
         expect(successCodes).toContain(byId.status);
         expect(byId.data?.id, JSON.stringify(byId.data)).toBe(deliveryId);
         deliveryNumberOrder = String(byId.data?.number_order || '');
@@ -401,24 +401,18 @@ export const runProviderDeliveriesAPINew = () => {
         accessToken,
       );
       expectNoServerError(orderedPage);
-      if (!clientErrorCodes.includes(orderedPage.status)) {
-        expect(successCodes).toContain(orderedPage.status);
-        expect(getRows<ApiRow>(orderedPage.data).some((row) => row.id === deliveryId), JSON.stringify(orderedPage.data)).toBe(true);
-      }
+      expect(successCodes).toContain(orderedPage.status);
+      expect(getRows<ApiRow>(orderedPage.data).some((row) => row.id === deliveryId), JSON.stringify(orderedPage.data)).toBe(true);
 
       const byCompany = await deliveriesAPI.getByCompany(request, companyId as number, { searchString: '', status: [] }, accessToken);
       expectNoServerError(byCompany);
-      if (!clientErrorCodes.includes(byCompany.status)) {
-        expect(successCodes).toContain(byCompany.status);
-        expect(getRows<ApiRow>(byCompany.data).some((row) => row.id === deliveryId), JSON.stringify(byCompany.data)).toBe(true);
-      }
+      expect(successCodes).toContain(byCompany.status);
+      expect(getRows<ApiRow>(byCompany.data).some((row) => row.id === deliveryId), JSON.stringify(byCompany.data)).toBe(true);
 
       const byCompanyOrdered = await deliveriesAPI.getByCompany(request, companyId as number, { searchString: '', status: ['ordered'] }, accessToken);
       expectNoServerError(byCompanyOrdered);
-      if (!clientErrorCodes.includes(byCompanyOrdered.status)) {
-        expect(successCodes).toContain(byCompanyOrdered.status);
-        expect(getRows<ApiRow>(byCompanyOrdered.data).some((row) => row.id === deliveryId), JSON.stringify(byCompanyOrdered.data)).toBe(true);
-      }
+      expect(successCodes).toContain(byCompanyOrdered.status);
+      expect(getRows<ApiRow>(byCompanyOrdered.data).some((row) => row.id === deliveryId), JSON.stringify(byCompanyOrdered.data)).toBe(true);
     });
 
     test('архивирует поставку и компанию-поставщика', async ({ request }) => {
@@ -453,15 +447,14 @@ export const runProviderDeliveriesAPINew = () => {
 
       const archivedById = await deliveriesAPI.getDeliveryById(request, currentDeliveryId, accessToken);
       expectNoServerError(archivedById);
-      if (!clientErrorCodes.includes(archivedById.status)) {
-        expect(successCodes, JSON.stringify(archivedById.data)).toContain(archivedById.status);
-        expect(Number(archivedById.data?.id), JSON.stringify(archivedById.data)).toBe(currentDeliveryId);
-        expect(archivedById.data?.ban ?? archivedById.data?.isDeleted ?? true, JSON.stringify(archivedById.data)).not.toBe(false);
-      }
+      expect(successCodes, JSON.stringify(archivedById.data)).toContain(archivedById.status);
+      expect(Number(archivedById.data?.id), JSON.stringify(archivedById.data)).toBe(currentDeliveryId);
+      expect(archivedById.data?.ban ?? archivedById.data?.isDeleted ?? true, JSON.stringify(archivedById.data)).not.toBe(false);
 
       const archiveCompany = await companiesAPI.banCompany(request, currentCompanyId, accessToken);
       expectNoServerError(archiveCompany);
-      if (!clientErrorCodes.includes(archiveCompany.status)) expect(successCodes).toContain(archiveCompany.status);
+      expectStatusIn(archiveCompany, successCodes);
+      expect(successCodes).toContain(archiveCompany.status);
       companyId = undefined;
     });
   });
@@ -485,11 +478,9 @@ export const runProviderDeliveriesAPINew = () => {
 
       const deliveriesPage = await deliveriesAPI.getDeliveriesPagination(request, deliveryPaginationDto(), accessToken);
       expectNoServerError(deliveriesPage);
-      if (!clientErrorCodes.includes(deliveriesPage.status)) {
-        expect(successCodes).toContain(deliveriesPage.status);
-        expect(getCount(deliveriesPage.data), JSON.stringify(deliveriesPage.data)).toBeGreaterThanOrEqual(0);
-        expectPaginationContract(deliveriesPage.data);
-      }
+      expect(successCodes).toContain(deliveriesPage.status);
+      expect(getCount(deliveriesPage.data), JSON.stringify(deliveriesPage.data)).toBeGreaterThanOrEqual(0);
+      expectPaginationContract(deliveriesPage.data);
     });
 
     test('защитные поисковые строки не приводят к 5xx', async ({ request }) => {

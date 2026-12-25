@@ -113,29 +113,19 @@ export class MetaloworkingAPI extends APIPageObject {
   async getOperationPagination(request: APIRequestContext, data: Record<string, unknown>, accessToken?: string) {
     logger.info('Getting metaloworking operation pagination');
 
-    const response = await request.post(this.base() + '/pagination/operations', {
-      headers: this.metaloworkingAuthHeaders(accessToken, {
-        'Content-Type': 'application/json',
-        compress: 'no-compress',
-      }),
+    return this.apiRequest(request, 'POST', this.base() + '/pagination/operations', {
+      headers: this.metaloworkingAuthHeaders(accessToken),
       data,
     });
-
-    return this.result(response);
   }
 
   async getComplectationOperationPagination(request: APIRequestContext, data: Record<string, unknown>, accessToken?: string) {
     logger.info('Getting metaloworking complectation operation pagination');
 
-    const response = await request.post(this.base() + '/pagination/operations/complectation', {
-      headers: this.metaloworkingAuthHeaders(accessToken, {
-        'Content-Type': 'application/json',
-        compress: 'no-compress',
-      }),
+    return this.apiRequest(request, 'POST', this.base() + '/pagination/operations/complectation', {
+      headers: this.metaloworkingAuthHeaders(accessToken),
       data,
     });
-
-    return this.result(response);
   }
 
   async createShapeBid(request: APIRequestContext, data: Array<Record<string, unknown>>, accessToken?: string) {

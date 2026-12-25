@@ -15,6 +15,7 @@ import { eventually, getAuthToken, uniqueApiSuffix } from '../../lib/helpers/API
 type Row = Record<string, any>;
 type Result = { status: number; data: any };
 type WorkType = 'ass' | 'metall';
+const fixtureMainTime = 1;
 const tasks = new ProductionTasksAPI(null);
 const details = new DetailsAPI(null);
 const cbeds = new CBEDAPI(null);
@@ -41,6 +42,14 @@ const rejected = (result: Result, status: number) => {
     expect(typeof result.data.reqId).toBe('string');
     expect(result.data.reqId.length).toBeGreaterThan(0);
   }
+};
+const concurrentResults = async (requests: Promise<Result>[]): Promise<Result[]> => {
+  // Settle every request before assertions/cleanup, including transport failures.
+  const results = await Promise.all(requests.map(request => request.then(
+    value => ({ value }), () => ({ value: undefined }),
+  )));
+  expect(results.every(result => result.value !== undefined), 'Оба конкурирующих запроса должны завершиться HTTP-ответом').toBe(true);
+  return results.map(result => result.value!);
 };
 const position = (task: Row): Row => {
   expect(task.production_operation_pos, JSON.stringify(task)).toHaveLength(1);
@@ -184,7 +193,7 @@ export const runProductionTaskSplittingAPI = () => {
         expect(typeOperationId).toBeGreaterThan(0);
         operationId = Number(ok(await operations.createOperation(request, {
           name: String(typeOperationId), techProcessId: String(techProcessId), preTime: '0', helperTime: '0',
-          mainTime: '1', generalCountTime: '1', description: name, docs: '[]',
+          mainTime: String(fixtureMainTime), generalCountTime: String(fixtureMainTime), description: name, docs: '[]',
           instrumentList: '[]', instrumentMerList: '[]', instrumentOsnList: '[]', eqList: '[]',
         }, token)).id);
         expect(operationId).toBeGreaterThan(0);
@@ -201,13 +210,28 @@ export const runProductionTaskSplittingAPI = () => {
         const verifiedTech = ok(await tech.getTechProcessById(request, String(techProcessId), token));
         expect(getRows<Row>(verifiedTech.operations).map(op => Number(op.id)), JSON.stringify(verifiedTech)).toEqual([operationId]);
         expect(Number(verifiedTech.operations[0].idx)).toBe(1);
+
+        // Сохранение техпроцесса ставит пересчёт в Bull. Дождаться нормы именно этой сущности до создания заказа.
+        const timeField = typeWork === 'metall' ? 'production_time_metalloworking' : 'production_time_assemble';
+        const readTimeDto = { id: entityId, attributes: ['id', timeField] };
+        await expect.poll(async () => {
+          const result = typeWork === 'metall'
+            ? await details.getDetailById(request, readTimeDto, token)
+            : await cbeds.getOneCBEDById(request, readTimeDto, token);
+          const row = unwrap(result.data);
+          return { status: result.status, id: row?.id, mainTime: row?.[timeField]?.mainTime };
+        }, {
+          message: `CalculateProductionTime должен сохранить норму для тестовой сущности ${entityType}:${entityId}`,
+          timeout: 30000,
+        }).toMatchObject({ status: 201, id: entityId, mainTime: fixtureMainTime });
+
         orderId = Number(ok(await orders.create(request, {
           workersData: { date_order: new Date().toISOString(), number_order: suffix, description: name, type: entityType },
           workersComplect: [{ my_kolvo: 120, shipments_kolvo: 0, object_id: entityId }],
         }, token)).id);
         expect(orderId).toBeGreaterThan(0);
         let lastPlan: Result | undefined;
-        const matchesEntity = (row: Row) => row.name === name || Number(
+        const matchesEntity = (row: Row) => Number(
           typeWork === 'metall' ? row.detal_id ?? row.detalId : row.cbed_id ?? row.cbedId,
         ) === entityId;
         const plan = await eventually(async () => {
@@ -584,6 +608,45 @@ export const runProductionTaskSplittingAPI = () => {
         const persistedMark = getRows<Row>(markView.current?.marks).find(row => Number(row.id) === markId);
         expect(persistedMark, JSON.stringify(markView)).toBeTruthy();
         expect(Number(persistedMark!.kol)).toBe(2);
+      });
+
+      test('одновременные разделения ПЗ не расходуют одно количество дважды', async ({ request }) => {
+        const responses = await concurrentResults([
+          requestTaskSplit(request, currentTaskId, splitTaskDto(currentTask, 6)),
+          requestTaskSplit(request, currentTaskId, splitTaskDto(currentTask, 6)),
+        ]);
+        const accepted = responses.filter(result => successCodes.includes(result.status));
+        expect(accepted, 'Из 10 единиц только одно разделение по 6 может быть выполнено').toHaveLength(1);
+        const refused = responses.filter(result => !successCodes.includes(result.status));
+        expect(refused).toHaveLength(1);
+        rejected(refused[0], 409);
+        const parent = await read(request);
+        const child = await read(request, Number(unwrap(accepted[0].data).id));
+        expect(parent.children.map((row: Row) => row.id)).toEqual([child.id]);
+        expect(child.parent_production_task_id).toBe(currentTaskId);
+        expect(Number(position(parent).quantity)).toBe(4);
+        expect(Number(position(child).quantity)).toBe(6);
+        expect(Number(position(parent).quantity) + Number(position(child).quantity)).toBe(10);
+      });
+
+      test('одновременные разделения операции сохраняют сумму долей и уникальность ресурсов', async ({ request }) => {
+        const id = operation(currentTask).id;
+        const responses = await concurrentResults([
+          tasks.splitOperationPosition(request, id, resource(1, 6), token),
+          tasks.splitOperationPosition(request, id, resource(2, 6), token),
+        ]);
+        const accepted = responses.filter(result => successCodes.includes(result.status));
+        expect(accepted, 'Нельзя распределить 12 единиц из доступных 10').toHaveLength(1);
+        const refused = responses.filter(result => !successCodes.includes(result.status));
+        expect(refused).toHaveLength(1);
+        rejected(refused[0], 409);
+        const shares = activeAssignments(await read(request));
+        expect(shares).toHaveLength(2);
+        expect(shares.map(row => Number(row.quantity)).sort((a, b) => a - b)).toEqual([4, 6]);
+        expect(shares.reduce((sum, row) => sum + Number(row.quantity), 0)).toBe(10);
+        expect(new Set(shares.map(row => row.user_id)).size).toBe(2);
+        if (typeWork === 'metall') expect(new Set(shares.map(row => row.equipment_id)).size).toBe(2);
+        expect(Number(shares.find(row => row.user_id === userIds[0])?.quantity)).toBe(4);
       });
 
       test('не разрешает разделение архивного ПЗ и его операции', async ({ request }) => {

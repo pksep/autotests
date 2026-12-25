@@ -190,11 +190,12 @@ export class StockOrderAPI extends APIPageObject {
     return this.result(response);
   }
 
-  async getItemsByEntity(request: APIRequestContext, entityType: string, entityId: number, accessToken?: string) {
+  async getItemsByEntity(request: APIRequestContext, entityType: string, entityId: number, accessToken?: string, byParents = false) {
     logger.info(`Getting stock order items by entity ${entityType}:${entityId}`);
 
     const response = await request.get(this.base() + `/items/by-entity/${encodeURIComponent(entityType)}/${entityId}`, {
       headers: this.stockOrderAuthHeaders(accessToken, { compress: 'no-compress' }),
+      params: byParents ? { byParents } : undefined,
     });
 
     return this.result(response);

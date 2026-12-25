@@ -7,7 +7,14 @@ import { ProductsAPI } from '../../pages/API/APIProducts';
 import { TechProcessAPI } from '../../pages/API/APITechProcess';
 import { API_CONST } from '../../lib/Constants/APIConstants';
 import logger from '../../lib/utils/logger';
-import { clientErrorCodes, expectNoServerError, expectClientError, getRows, successCodes } from '../../lib/helpers/APIAssertions';
+import {
+  clientErrorCodes,
+  expectNoServerError,
+  expectClientError,
+  getRows,
+  successCodes,
+  expectStatusIn,
+} from '../../lib/helpers/APIAssertions';
 import { eventually, getAuthToken, uniqueApiSuffix } from '../../lib/helpers/APITestUtils';
 
 type ApiRow = Record<string, any>;
@@ -342,11 +349,9 @@ export const runTechProcessAPINew = () => {
 
       const byId = await techProcessAPI.getTechProcessById(request, String(techProcessId), accessToken);
       expectNoServerError(byId);
-      if (!clientErrorCodes.includes(byId.status)) {
-        expect(successCodes).toContain(byId.status);
-        expect(Number(byId.data.id), JSON.stringify(byId.data)).toBe(techProcessId);
-        expect(String(byId.data.description ?? '')).toContain('updated');
-      }
+      expect(successCodes).toContain(byId.status);
+      expect(Number(byId.data.id), JSON.stringify(byId.data)).toBe(techProcessId);
+      expect(String(byId.data.description ?? '')).toContain('updated');
     });
 
     test('читает техпроцесс через endpoint детали', async ({ request }) => {
@@ -355,7 +360,7 @@ export const runTechProcessAPINew = () => {
 
       const byDetail = await detailsAPI.getTechProcessByDetailId(request, String(detailId), accessToken);
       expectNoServerError(byDetail);
-      if (!clientErrorCodes.includes(byDetail.status)) {
+      {
         expect(successCodes).toContain(byDetail.status);
         expect(Number(byDetail.data?.id), JSON.stringify(byDetail.data)).toBe(detailId);
         const relatedTechProcess = byDetail.data?.techProcesses || byDetail.data?.techProcess;
@@ -478,7 +483,8 @@ export const runTechProcessAPINew = () => {
 
       const reordered = await techProcessAPI.getTechProcessById(request, String(techProcessId), accessToken);
       expectNoServerError(reordered);
-      if (!clientErrorCodes.includes(reordered.status)) {
+      {
+        expectStatusIn(reordered, successCodes);
         const operations = getRows<ApiRow>(reordered.data?.operations);
         const operationIndexes = operationIds
           .map((id) => operations.find((row) => row.id === id))
@@ -663,22 +669,18 @@ export const runTechProcessAPINew = () => {
 
       const archiveOperation = await operationAPI.banOperation(request, operationId, accessToken);
       expectNoServerError(archiveOperation);
-      if (!clientErrorCodes.includes(archiveOperation.status)) {
-        expect(successCodes).toContain(archiveOperation.status);
-      }
+      expect(successCodes).toContain(archiveOperation.status);
 
       const techAfterArchive = await eventually(async () => {
         const response = await techProcessAPI.getTechProcessById(request, String(techProcessId), accessToken);
-        expectNoServerError(response);
+        expectStatusIn(response, [200]);
         return response;
-      }, (response) => clientErrorCodes.includes(response.status) || !hasActiveOperation(response.data, operationId), {
+      }, (response) => !hasActiveOperation(response.data, operationId), {
         attempts: 12,
         intervalMs: 1000,
       });
       expect(techAfterArchive, `Operation ${operationId} is still active after archive`).toBeTruthy();
-      if (techAfterArchive && !clientErrorCodes.includes(techAfterArchive.status)) {
-        expect(hasActiveOperation(techAfterArchive.data, operationId), JSON.stringify(techAfterArchive.data)).toBe(false);
-      }
+      expect(hasActiveOperation(techAfterArchive!.data, operationId), JSON.stringify(techAfterArchive!.data)).toBe(false);
 
       operationIds.splice(operationIds.indexOf(operationId), 1);
     });

@@ -1,13 +1,13 @@
 import { test, expect } from '@playwright/test';
 import { MovementObjectAPI } from '../../pages/API/APIMovementObject';
 import {
-  clientErrorCodes,
   expectMissingResource,
   expectNoServerError,
   expectPaginationContract,
   expectValidationError,
   getRows,
   successCodes,
+  expectStatusIn,
 } from '../../lib/helpers/APIAssertions';
 import { getAuthToken } from '../../lib/helpers/APITestUtils';
 import logger from '../../lib/utils/logger';
@@ -46,26 +46,18 @@ export const runMovementObjectAPINew = () => {
       const response = await movementObjectAPI.getObjectsHistory(request, historyDto(), accessToken);
 
       expectNoServerError(response);
-      if (!clientErrorCodes.includes(response.status)) {
-        expect(successCodes, JSON.stringify(response.data)).toContain(response.status);
-        expectPaginationContract(response.data);
-      }
+      expect(successCodes, JSON.stringify(response.data)).toContain(response.status);
+      expectPaginationContract(response.data);
     });
 
-    test('читает одно перемещение из истории, если оно есть', async ({ request }) => {
-      const history = await movementObjectAPI.getObjectsHistory(request, historyDto(), accessToken);
-      expectNoServerError(history);
-      test.skip(clientErrorCodes.includes(history.status), 'Movement history недоступна.');
-
-      const movement = getRows<Record<string, any>>(history.data).find((row) => row.id);
-      test.skip(!movement, 'В dev-базе нет перемещений для чтения по id.');
-
-      const byId = await movementObjectAPI.getOneMovementObject(request, Number(movement!.id), accessToken);
-      expectNoServerError(byId);
-      if (!clientErrorCodes.includes(byId.status)) {
-        expect(successCodes, JSON.stringify(byId.data)).toContain(byId.status);
-        expect(byId.data?.id, JSON.stringify(byId.data)).toBe(Number(movement!.id));
-      }
+    test('история несуществующей детали пуста и не содержит чужих перемещений', async ({ request }) => {
+      const history = await movementObjectAPI.getObjectsHistory(request, historyDto({
+        byParents: { productIds: [], cbedIds: [], detalIds: [999999999], materialIds: [] },
+      }), accessToken);
+      expectStatusIn(history, successCodes);
+      expectPaginationContract(history.data);
+      expect(history.data.count).toBe(0);
+      expect(getRows(history.data)).toEqual([]);
     });
 
     test('пустой фильтр по родителям возвращает валидную пагинацию без 5xx', async ({ request }) => {
@@ -76,9 +68,8 @@ export const runMovementObjectAPINew = () => {
       );
 
       expectNoServerError(response);
-      if (!clientErrorCodes.includes(response.status)) {
-        expectPaginationContract(response.data);
-      }
+      expectStatusIn(response, successCodes);
+      expectPaginationContract(response.data);
     });
 
     test.describe('Movement Object API: defensive-сценарии', () => {

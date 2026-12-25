@@ -43,15 +43,6 @@ export class RolesAPI extends APIPageObject {
     return { status: response.status(), data: responseData };
   }
 
-  async getRoleByName(request: APIRequestContext, name: string, authToken?: string) {
-    logger.info(`GET roles/:name`);
-    const response = await request.get(this.base() + `/${encodeURIComponent(name)}`, {
-      headers: { compress: 'no-compress', ...this.authHeaders(authToken) },
-    });
-    const responseData = await this.parseJsonBody(response);
-    return { status: response.status(), data: responseData };
-  }
-
   async updateRoleAccess(request: APIRequestContext, accessData: any, userId?: string, authToken?: string) {
     logger.info(`POST roles/accesses`);
     const token = this.resolveToken(userId, authToken);
@@ -76,15 +67,6 @@ export class RolesAPI extends APIPageObject {
         ...this.authHeaders(authToken),
       },
       data: nameData,
-    });
-    const responseData = await this.parseJsonBody(response);
-    return { status: response.status(), data: responseData };
-  }
-
-  async getRoleById(request: APIRequestContext, id: string, authToken?: string) {
-    logger.info(`GET roles/one/:id`);
-    const response = await request.get(this.base() + `/one/${encodeURIComponent(id)}`, {
-      headers: { compress: 'no-compress', ...this.authHeaders(authToken) },
     });
     const responseData = await this.parseJsonBody(response);
     return { status: response.status(), data: responseData };

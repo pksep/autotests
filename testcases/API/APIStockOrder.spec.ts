@@ -16,6 +16,7 @@ import {
   serverErrorCodes,
   successCodes,
   expectRowsResponse,
+  expectStatusIn,
 } from '../../lib/helpers/APIAssertions';
 import { eventually, getAuthToken, uniqueApiSuffix } from '../../lib/helpers/APITestUtils';
 import {
@@ -370,15 +371,13 @@ export const runStockOrderAPINew = () => {
 
       const byObject = await stockOrderAPI.getByObject(request, entity!.id, entity!.type, accessToken);
       expectNoServerError(byObject);
-      if (!clientErrorCodes.includes(byObject.status)) {
-        expect(successCodes).toContain(byObject.status);
-        expect(Array.isArray(byObject.data), JSON.stringify(byObject.data)).toBe(true);
-        expectRowsContainStockOrderId(getRows(byObject.data), createdStockOrderId as number, byObject.data);
-      }
+      expect(successCodes).toContain(byObject.status);
+      expect(Array.isArray(byObject.data), JSON.stringify(byObject.data)).toBe(true);
+      expectRowsContainStockOrderId(getRows(byObject.data), createdStockOrderId as number, byObject.data);
 
       const byEntity = await stockOrderAPI.getItemsByEntity(request, entity!.type, entity!.id, accessToken);
       expectNoServerError(byEntity);
-      if (!clientErrorCodes.includes(byEntity.status)) {
+      {
         expect(successCodes).toContain(byEntity.status);
         expectApiContract(byEntity, { shape: 'array', schema: arrayOf(stockOrderItemResponseSchema) });
         const rows = getRows<StockOrderItemLike>(byEntity.data);
@@ -419,10 +418,8 @@ export const runStockOrderAPINew = () => {
 
       const itemResponse = await stockOrderAPI.getItem(request, createdStockOrderItemId, accessToken);
       expectNoServerError(itemResponse);
-      if (!clientErrorCodes.includes(itemResponse.status)) {
-        expect(successCodes).toContain(itemResponse.status);
-        expect(itemResponse.data?.id, JSON.stringify(itemResponse.data)).toBe(createdStockOrderItemId);
-      }
+      expect(successCodes).toContain(itemResponse.status);
+      expect(itemResponse.data?.id, JSON.stringify(itemResponse.data)).toBe(createdStockOrderItemId);
 
       const updateItemResponse = await stockOrderAPI.updateItem(
         request,
@@ -434,23 +431,19 @@ export const runStockOrderAPINew = () => {
         accessToken,
       );
       expectNoServerError(updateItemResponse);
-      if (!clientErrorCodes.includes(updateItemResponse.status)) {
-        expect(successCodes).toContain(updateItemResponse.status);
-        expect(updateItemResponse.data?.id).toBe(createdStockOrderItemId);
-      }
+      expect(successCodes).toContain(updateItemResponse.status);
+      expect(updateItemResponse.data?.id).toBe(createdStockOrderItemId);
 
       const updatedItemResponse = await stockOrderAPI.getItem(request, createdStockOrderItemId, accessToken);
       expectNoServerError(updatedItemResponse);
-      if (!clientErrorCodes.includes(updatedItemResponse.status)) {
-        expect(successCodes).toContain(updatedItemResponse.status);
-        expect(updatedItemResponse.data?.id, JSON.stringify(updatedItemResponse.data)).toBe(createdStockOrderItemId);
-        expect(updatedItemResponse.data?.description, JSON.stringify(updatedItemResponse.data)).toBe('Updated item by API autotest');
-      }
+      expect(successCodes).toContain(updatedItemResponse.status);
+      expect(updatedItemResponse.data?.id, JSON.stringify(updatedItemResponse.data)).toBe(createdStockOrderItemId);
+      expect(updatedItemResponse.data?.description, JSON.stringify(updatedItemResponse.data)).toBe('Updated item by API autotest');
 
       if (entity) {
         const byObjectAfterItemUpdate = await stockOrderAPI.getByObject(request, entity.id, entity.type, accessToken);
         expectNoServerError(byObjectAfterItemUpdate);
-        if (!clientErrorCodes.includes(byObjectAfterItemUpdate.status)) {
+        {
           expect(successCodes).toContain(byObjectAfterItemUpdate.status);
           const byObjectRows = getRows<StockOrderItemLike>(byObjectAfterItemUpdate.data);
           expectRowsContainStockOrderId(byObjectRows, createdStockOrderId as number, byObjectAfterItemUpdate.data);
@@ -464,7 +457,8 @@ export const runStockOrderAPINew = () => {
           ).toBe(true);
         }
 
-        if (!clientErrorCodes.includes(updateItemResponse.status)) {
+        {
+          expectStatusIn(updateItemResponse, successCodes);
           const repeatUpdateItem = await stockOrderAPI.updateItem(
             request,
             {
@@ -502,12 +496,13 @@ export const runStockOrderAPINew = () => {
           accessToken,
         );
         expectNoServerError(dateResponse);
-        if (!clientErrorCodes.includes(dateResponse.status)) {
+        {
           expect(successCodes).toContain(dateResponse.status);
 
           const persistedDateItem = await stockOrderAPI.getItem(request, createdStockOrderItemId, accessToken);
           expectNoServerError(persistedDateItem);
-          if (!clientErrorCodes.includes(persistedDateItem.status)) {
+          expectStatusIn(persistedDateItem, successCodes);
+          {
             expect(successCodes).toContain(persistedDateItem.status);
             expectValidDateField(
               persistedDateItem.data,
@@ -564,7 +559,9 @@ export const runStockOrderAPINew = () => {
       const archivedPaginationResult = archivedPagination as ApiResult;
       expectNoServerError(activePagination);
       expectNoServerError(archivedPaginationResult);
-      if (!clientErrorCodes.includes(activePagination.status) && !clientErrorCodes.includes(archivedPaginationResult.status)) {
+      expectStatusIn(activePagination, successCodes);
+      expectStatusIn(archivedPaginationResult, successCodes);
+      {
         expectArchivedOnlyInArchiveSelection(
           getRows<StockOrderLike>(activePagination.data),
           getRows<StockOrderLike>(archivedPaginationResult.data),
@@ -579,7 +576,7 @@ export const runStockOrderAPINew = () => {
       if (entity) {
         const byEntity = await stockOrderAPI.getItemsByEntity(request, entity.type, entity.id, accessToken);
         expectNoServerError(byEntity);
-        if (!clientErrorCodes.includes(byEntity.status)) {
+        {
           expect(successCodes).toContain(byEntity.status);
           const activeRows = getRows<StockOrderItemLike>(byEntity.data).filter((row) => {
             const rowStockOrderId = Number(row.stock_order?.id ?? row.stockOrder?.id ?? row.stock_order_id ?? row.stockOrderId);
@@ -616,10 +613,8 @@ export const runStockOrderAPINew = () => {
 
       const allActive = await stockOrderAPI.getAll(request, false, accessToken);
       expectNoServerError(allActive);
-      if (!clientErrorCodes.includes(allActive.status)) {
-        expect(successCodes).toContain(allActive.status);
-        expect(Array.isArray(allActive.data), JSON.stringify(allActive.data)).toBe(true);
-      }
+      expect(successCodes).toContain(allActive.status);
+      expect(Array.isArray(allActive.data), JSON.stringify(allActive.data)).toBe(true);
 
       const mainPagination = await waitForStockOrderPagination(request, stockOrderPaginationDto(), accessToken);
       expectNoServerError(mainPagination);
@@ -672,10 +667,8 @@ export const runStockOrderAPINew = () => {
         accessToken,
       );
       expectNoServerError(farPage);
-      if (!clientErrorCodes.includes(farPage.status)) {
-        expect(successCodes).toContain(farPage.status);
-        expectPaginationContract(farPage.data, 5);
-      }
+      expect(successCodes).toContain(farPage.status);
+      expectPaginationContract(farPage.data, 5);
     });
 
     test('защитные searchString payload не приводят к серверным ошибкам', async ({ request }) => {

@@ -472,10 +472,8 @@ export const runSpecificationAPINew = () => {
           accessToken,
         );
         expectNoServerError(children);
-        if (!clientErrorCodes.includes(children.status)) {
-          expect(successCodes, JSON.stringify(children.data)).toContain(children.status);
-          expectChildrenContract(children.data);
-        }
+        expect(successCodes, JSON.stringify(children.data)).toContain(children.status);
+        expectChildrenContract(children.data);
       } finally {
         await cleanupSpecificationFixtures(request, { productId: product.id }, accessToken);
       }
@@ -497,10 +495,8 @@ export const runSpecificationAPINew = () => {
             accessToken,
           );
           expectNoServerError(response);
-          if (!clientErrorCodes.includes(response.status)) {
-            expect(successCodes, JSON.stringify(response.data)).toContain(response.status);
-            expectChildrenContract(response.data);
-          }
+          expect(successCodes, JSON.stringify(response.data)).toContain(response.status);
+          expectChildrenContract(response.data);
         }
       } finally {
         await cleanupSpecificationFixtures(request, { cbedId: cbed.id, detailId: detail.id }, accessToken);

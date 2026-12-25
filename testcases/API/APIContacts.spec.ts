@@ -154,11 +154,9 @@ export const runContactsAPINew = () => {
 
       const include = await contactsAPI.getInclude(request, { id: contactId, includes: ['companies'] }, accessToken);
       expectNoServerError(include);
-      if (!clientErrorCodes.includes(include.status)) {
-        expect(successCodes).toContain(include.status);
-        expect(Array.isArray(include.data?.companies), JSON.stringify(include.data)).toBe(true);
-        expect(include.data.companies.some((company: EntityLike) => company.id === companyId)).toBe(true);
-      }
+      expect(successCodes).toContain(include.status);
+      expect(Array.isArray(include.data?.companies), JSON.stringify(include.data)).toBe(true);
+      expect(include.data.companies.some((company: EntityLike) => company.id === companyId)).toBe(true);
     });
 
     test('обновляет контакт и сохраняет связь с компанией', async ({ request }) => {
@@ -201,11 +199,9 @@ export const runContactsAPINew = () => {
 
       const include = await contactsAPI.getInclude(request, { id: contactId, includes: ['companies'] }, accessToken);
       expectNoServerError(include);
-      if (!clientErrorCodes.includes(include.status)) {
-        expect(successCodes).toContain(include.status);
-        expect(Array.isArray(include.data?.companies), JSON.stringify(include.data)).toBe(true);
-        expect(include.data.companies.some((company: EntityLike) => company.id === companyId), JSON.stringify(include.data)).toBe(true);
-      }
+      expect(successCodes).toContain(include.status);
+      expect(Array.isArray(include.data?.companies), JSON.stringify(include.data)).toBe(true);
+      expect(include.data.companies.some((company: EntityLike) => company.id === companyId), JSON.stringify(include.data)).toBe(true);
 
       const noAuthUpdate = await contactsAPI.updateContact(
         request,
@@ -258,22 +254,18 @@ export const runContactsAPINew = () => {
 
       const archivedById = await contactsAPI.getContactById(request, contactId as number, accessToken);
       expectNoServerError(archivedById);
-      if (!clientErrorCodes.includes(archivedById.status)) {
-        expect(successCodes, JSON.stringify(archivedById.data)).toContain(archivedById.status);
-        expect(Number(archivedById.data?.id), JSON.stringify(archivedById.data)).toBe(contactId);
-        expect(archivedById.data?.ban, JSON.stringify(archivedById.data)).toBe(true);
-      }
+      expect(successCodes, JSON.stringify(archivedById.data)).toContain(archivedById.status);
+      expect(Number(archivedById.data?.id), JSON.stringify(archivedById.data)).toBe(contactId);
+      expect(archivedById.data?.ban, JSON.stringify(archivedById.data)).toBe(true);
 
       const companyInclude = await companiesAPI.getInclude(request, { id: companyId, includes: ['contacts'] }, accessToken);
       expectNoServerError(companyInclude);
-      if (!clientErrorCodes.includes(companyInclude.status)) {
-        expect(successCodes).toContain(companyInclude.status);
-        expect(Array.isArray(companyInclude.data?.contacts), JSON.stringify(companyInclude.data)).toBe(true);
-        expect(
-          companyInclude.data.contacts.some((contact: EntityLike) => contact.id === contactId && contact.ban !== true),
-          JSON.stringify(companyInclude.data),
-        ).toBe(false);
-      }
+      expect(successCodes).toContain(companyInclude.status);
+      expect(Array.isArray(companyInclude.data?.contacts), JSON.stringify(companyInclude.data)).toBe(true);
+      expect(
+        companyInclude.data.contacts.some((contact: EntityLike) => contact.id === contactId && contact.ban !== true),
+        JSON.stringify(companyInclude.data),
+      ).toBe(false);
 
       const secondArchive = await contactsAPI.banContact(request, contactId as number, accessToken);
       expectNoServerError(secondArchive);
@@ -412,9 +404,7 @@ export const runContactsAPINew = () => {
             accessToken,
           );
           expectNoServerError(archived);
-          if (!clientErrorCodes.includes(archived.status)) {
-            expect(successCodes, JSON.stringify(archived.data)).toContain(archived.status);
-          }
+          expect(successCodes, JSON.stringify(archived.data)).toContain(archived.status);
 
           const byId = await contactsAPI.getContactById(request, id, accessToken);
           expectNoServerError(byId);

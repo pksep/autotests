@@ -1,6 +1,7 @@
 import { APIRequestContext, Page } from '@playwright/test';
 import { APIPageObject } from '../../lib/APIPage';
 import { ENV } from '../../config';
+import { API_RECALCULATION_TIMEOUT_MS } from '../../lib/helpers/APIRequestTiming';
 import logger from '../../lib/utils/logger';
 
 /** `api/shipments/*` — Nest `ShipmentsController`. */
@@ -141,10 +142,10 @@ export class ShipmentsAPI extends APIPageObject {
   }
 
   async actualAllShipments(request: APIRequestContext, accessToken?: string) {
-    const response = await request.put(this.base() + '/actual', {
-      headers: { ...this.authHeaders(this.token(accessToken)), compress: 'no-compress' },
+    return this.apiRequest(request, 'PUT', this.base() + '/actual', {
+      accessToken: this.token(accessToken),
+      timeout: API_RECALCULATION_TIMEOUT_MS,
     });
-    return this.result(response);
   }
 
   async getItemsByEntity(

@@ -4,7 +4,6 @@ import { API_CONST } from '../../lib/Constants/APIConstants';
 import logger from '../../lib/utils/logger';
 import {
   clientErrorCodes,
-  expectApiContract,
   expectClientError,
   expectValidationError,
   expectErrorResponseContract,
@@ -15,6 +14,7 @@ import {
   getCount,
   getRows,
   successCodes,
+  expectStatusIn,
 } from '../../lib/helpers/APIAssertions';
 import { eventually, getAuthToken, uniqueApiSuffix } from '../../lib/helpers/APITestUtils';
 import {
@@ -256,10 +256,8 @@ export const runProductsAPINew = () => {
 
       const tech = await productsAPI.getTechByProductId(request, createdProductId as number, accessToken);
       expectNoServerError(tech);
-      if (!clientErrorCodes.includes(tech.status)) {
-        expect(successCodes).toContain(tech.status);
-        expect(Number(tech.data?.id), JSON.stringify(tech.data)).toBe(createdProductId);
-      }
+      expect(successCodes).toContain(tech.status);
+      expect(Number(tech.data?.id), JSON.stringify(tech.data)).toBe(createdProductId);
 
       const specifications = await productsAPI.getProductSpecifications(request, createdProductId as number, accessToken);
       expectNoServerError(specifications);
@@ -333,13 +331,11 @@ export const runProductsAPINew = () => {
         accessToken,
       );
       expectNoServerError(deficitsAfterUpdate);
-      if (!clientErrorCodes.includes(deficitsAfterUpdate.status)) {
-        expect(successCodes).toContain(deficitsAfterUpdate.status);
-        expect(
-          getRows<ProductLike>(deficitsAfterUpdate.data).some((row) => row.id === createdProductId),
-          JSON.stringify(deficitsAfterUpdate.data),
-        ).toBe(false);
-      }
+      expect(successCodes).toContain(deficitsAfterUpdate.status);
+      expect(
+        getRows<ProductLike>(deficitsAfterUpdate.data).some((row) => row.id === createdProductId),
+        JSON.stringify(deficitsAfterUpdate.data),
+      ).toBe(false);
     });
 
     test('возвращает include и graph-childrens для обновленного изделия', async ({ request }) => {
@@ -352,14 +348,14 @@ export const runProductsAPINew = () => {
         accessToken,
       );
       expectNoServerError(includeResponse);
-      if (clientErrorCodes.includes(includeResponse.status)) return;
+      expectStatusIn(includeResponse, successCodes);
       expect(successCodes).toContain(includeResponse.status);
       expect(includeResponse.data?.id, JSON.stringify(includeResponse.data)).toBe(createdProductId);
       expect(Array.isArray(includeResponse.data?.documents), JSON.stringify(includeResponse.data)).toBe(true);
 
       const graphResponse = await productsAPI.getProductComponents(request, createdProductId as number, accessToken);
       expectNoServerError(graphResponse);
-      if (clientErrorCodes.includes(graphResponse.status)) return;
+      expectStatusIn(graphResponse, successCodes);
       expect(successCodes).toContain(graphResponse.status);
       expect(graphResponse.data).toBeTruthy();
     });
@@ -460,7 +456,7 @@ export const runProductsAPINew = () => {
         accessToken,
       );
       expectNoServerError(farPage);
-      if (clientErrorCodes.includes(farPage.status)) return;
+      expectStatusIn(farPage, successCodes);
       expect(successCodes).toContain(farPage.status);
       expectPaginationContract(farPage.data, 5);
     });
@@ -493,10 +489,8 @@ export const runProductsAPINew = () => {
       );
 
       expectNoServerError(response);
-      if (!clientErrorCodes.includes(response.status)) {
-        expect(successCodes).toContain(response.status);
-        expectPaginationContract(response.data);
-      }
+      expect(successCodes).toContain(response.status);
+      expectPaginationContract(response.data);
     });
 
     test('include изделия обрабатывает пустой и неизвестный include без 5xx', async ({ request }) => {

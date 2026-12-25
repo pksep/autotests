@@ -3,7 +3,6 @@ import { CBEDAPI } from '../../pages/API/APICBED';
 import { API_CONST } from '../../lib/Constants/APIConstants';
 import logger from '../../lib/utils/logger';
 import {
-  clientErrorCodes,
   expectApiContract,
   expectClientError,
   expectMissingResource,
@@ -290,13 +289,11 @@ export const runCBEDAPINew = () => {
         accessToken,
       );
       expectNoServerError(remainsAfterUpdate);
-      if (!clientErrorCodes.includes(remainsAfterUpdate.status)) {
-        expect(successCodes).toContain(remainsAfterUpdate.status);
-        expect(
-          getRows<CbedLike>(remainsAfterUpdate.data).some((row) => row.id === createdCbedId),
-          JSON.stringify(remainsAfterUpdate.data),
-        ).toBe(true);
-      }
+      expect(successCodes).toContain(remainsAfterUpdate.status);
+      expect(
+        getRows<CbedLike>(remainsAfterUpdate.data).some((row) => row.id === createdCbedId),
+        JSON.stringify(remainsAfterUpdate.data),
+      ).toBe(true);
     });
 
     test('возвращает include, принадлежность, graph и техпроцесс без серверных ошибок', async ({ request }) => {
@@ -304,10 +301,8 @@ export const runCBEDAPINew = () => {
 
       const includeResponse = await cbedAPI.getCBEDInclude(request, createdCbedId as number, { includes: ['documents'] }, accessToken);
       expectNoServerError(includeResponse);
-      if (!clientErrorCodes.includes(includeResponse.status)) {
-        expect(successCodes).toContain(includeResponse.status);
-        expect(includeResponse.data?.id, JSON.stringify(includeResponse.data)).toBe(createdCbedId);
-      }
+      expect(successCodes).toContain(includeResponse.status);
+      expect(includeResponse.data?.id, JSON.stringify(includeResponse.data)).toBe(createdCbedId);
 
       const belongs = await cbedAPI.getOneCBEDBelongs(request, createdCbedId as number, accessToken);
       expectNoServerError(belongs);
@@ -411,10 +406,8 @@ export const runCBEDAPINew = () => {
         accessToken,
       );
       expectNoServerError(farPage);
-      if (!clientErrorCodes.includes(farPage.status)) {
-        expect(successCodes).toContain(farPage.status);
-        expectPaginationContract(farPage.data, 5);
-      }
+      expect(successCodes).toContain(farPage.status);
+      expectPaginationContract(farPage.data, 5);
     });
 
     test('include сборочной единицы обрабатывает пустой и неизвестный include без 5xx', async ({ request }) => {
@@ -440,10 +433,8 @@ export const runCBEDAPINew = () => {
 
       const operations = await cbedAPI.getOperationInclude(request, cbedPaginationDto({ isSortedByOperations: true }), accessToken);
       expectNoServerError(operations);
-      if (!clientErrorCodes.includes(operations.status)) {
-        expect(successCodes).toContain(operations.status);
-        expect(operations.data, JSON.stringify(operations.data)).toBeTruthy();
-      }
+      expect(successCodes).toContain(operations.status);
+      expect(operations.data, JSON.stringify(operations.data)).toBeTruthy();
 
       const cbed = await createIsolatedCbed(request, uniqueApiSuffix('cbed-shipments'), accessToken);
       try {

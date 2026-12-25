@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { Neo4jAPI } from '../../pages/API/APINeo4j';
 import logger from '../../lib/utils/logger';
-import { clientErrorCodes, expectNoServerError, expectValidationError, successCodes } from '../../lib/helpers/APIAssertions';
+import { expectNoServerError, expectValidationError, successCodes } from '../../lib/helpers/APIAssertions';
 import { getAuthToken } from '../../lib/helpers/APITestUtils';
 
 const neo4jAPI = new Neo4jAPI(null);
@@ -21,12 +21,10 @@ export const runNeo4jAPINew = () => {
     test('строит stairs для валидного типа без серверной ошибки, если Neo4j доступен', async ({ request }) => {
       const response = await neo4jAPI.getRelativesStairs(request, 'product', 999999999, accessToken);
       expectNoServerError(response);
-      if (!clientErrorCodes.includes(response.status)) {
-        expect(successCodes, JSON.stringify(response.data)).toContain(response.status);
-        expect(response.data && typeof response.data, JSON.stringify(response.data)).toBe('object');
-        expect(Array.isArray(response.data.shipments), JSON.stringify(response.data)).toBe(true);
-        expect(Array.isArray(response.data.stockOrders), JSON.stringify(response.data)).toBe(true);
-      }
+      expect(successCodes, JSON.stringify(response.data)).toContain(response.status);
+      expect(response.data && typeof response.data, JSON.stringify(response.data)).toBe('object');
+      expect(Array.isArray(response.data.shipments), JSON.stringify(response.data)).toBe(true);
+      expect(Array.isArray(response.data.stockOrders), JSON.stringify(response.data)).toBe(true);
     });
 
     test('отклоняет неизвестный тип сущности без 5xx', async ({ request }) => {

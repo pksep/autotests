@@ -4,11 +4,10 @@ import { DeliveriesAPI } from '../../pages/API/APIDeliveries';
 import { MaterialsAPI } from '../../pages/API/APIMaterials';
 import { WaybillAPI } from '../../pages/API/APIWaybill';
 import logger from '../../lib/utils/logger';
-import { clientErrorCodes, expectNoServerError, getRows, successCodes } from '../../lib/helpers/APIAssertions';
+import { expectNoServerError, getRows, successCodes } from '../../lib/helpers/APIAssertions';
 import { eventually, getAuthToken, uniqueApiSuffix } from '../../lib/helpers/APITestUtils';
 import {
   expectNonNegativeQuantities,
-  expectRepeatOperationRejectedOrIdempotent,
   expectRowLinkedToEntity,
   readNumber,
 } from '../../lib/helpers/APIDataInvariants';
@@ -478,26 +477,20 @@ export const runWaybillProviderFlowAPI = () => {
         accessToken,
       );
       expectNoServerError(archivePage);
-      if (!clientErrorCodes.includes(archivePage.status)) {
-        expect(successCodes).toContain(archivePage.status);
-        expect(getRows<ApiRow>(archivePage.data).some((row) => row.id === deliveryId), JSON.stringify(archivePage.data)).toBe(true);
-      }
+      expect(successCodes).toContain(archivePage.status);
+      expect(getRows<ApiRow>(archivePage.data).some((row) => row.id === deliveryId), JSON.stringify(archivePage.data)).toBe(true);
       deliveryId = undefined;
 
       expect(companyId).toBeTruthy();
       const archiveCompany = await companiesAPI.banCompany(request, companyId as number, accessToken);
       expectNoServerError(archiveCompany);
-      if (!clientErrorCodes.includes(archiveCompany.status)) {
-        expect(successCodes).toContain(archiveCompany.status);
-      }
+      expect(successCodes).toContain(archiveCompany.status);
       companyId = undefined;
 
       expect(materialId).toBeTruthy();
       const archiveMaterial = await materialsAPI.banMaterial(request, materialId as number, accessToken);
       expectNoServerError(archiveMaterial);
-      if (!clientErrorCodes.includes(archiveMaterial.status)) {
-        expect(successCodes).toContain(archiveMaterial.status);
-      }
+      expect(successCodes).toContain(archiveMaterial.status);
       materialId = undefined;
 
       if (materialSubtypeId) {

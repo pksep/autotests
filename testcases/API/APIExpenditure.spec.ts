@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { ExpenditureAPI } from '../../pages/API/APIExpenditure';
 import { API_CONST } from '../../lib/Constants/APIConstants';
 import logger from '../../lib/utils/logger';
-import { clientErrorCodes, expectNoServerError, expectClientError, expectPaginationContract, successCodes } from '../../lib/helpers/APIAssertions';
+import { expectNoServerError, expectClientError, expectPaginationContract, successCodes } from '../../lib/helpers/APIAssertions';
 import { getAuthToken } from '../../lib/helpers/APITestUtils';
 
 const expenditureAPI = new ExpenditureAPI(null);
@@ -30,10 +30,8 @@ export const runExpenditureAPINew = () => {
     test('возвращает страницу расходов со стабильной структурой', async ({ request }) => {
       const response = await expenditureAPI.getExpenditures(request, expenditureDto(), accessToken);
       expectNoServerError(response);
-      if (!clientErrorCodes.includes(response.status)) {
-        expect(successCodes, JSON.stringify(response.data)).toContain(response.status);
-        expectPaginationContract(response.data);
-      }
+      expect(successCodes, JSON.stringify(response.data)).toContain(response.status);
+      expectPaginationContract(response.data);
     });
 
     test('поддерживает фильтры типа расхода и диапазона дат без 5xx', async ({ request }) => {
@@ -45,10 +43,8 @@ export const runExpenditureAPINew = () => {
       for (const customer of ['shipment', 'waybill']) {
         const response = await expenditureAPI.getExpenditures(request, expenditureDto({ customer, dateRange }), accessToken);
         expectNoServerError(response);
-        if (!clientErrorCodes.includes(response.status)) {
-          expect(successCodes, JSON.stringify(response.data)).toContain(response.status);
-          expectPaginationContract(response.data);
-        }
+        expect(successCodes, JSON.stringify(response.data)).toContain(response.status);
+        expectPaginationContract(response.data);
       }
     });
 

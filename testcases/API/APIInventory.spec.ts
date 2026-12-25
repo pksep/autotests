@@ -2,7 +2,14 @@ import { test, expect } from '@playwright/test';
 import { InventoryAPI } from '../../pages/API/APIInventory';
 import { API_CONST } from '../../lib/Constants/APIConstants';
 import logger from '../../lib/utils/logger';
-import { clientErrorCodes, expectNoServerError, expectClientError, expectPaginationContract, getRows, successCodes } from '../../lib/helpers/APIAssertions';
+import {
+  expectNoServerError,
+  expectClientError,
+  expectPaginationContract,
+  getRows,
+  successCodes,
+  expectStatusIn,
+} from '../../lib/helpers/APIAssertions';
 import { eventually, getAuthToken, uniqueApiSuffix } from '../../lib/helpers/APITestUtils';
 import { expectRepeatOperationRejectedOrIdempotent } from '../../lib/helpers/APIDataInvariants';
 
@@ -119,9 +126,8 @@ export const runInventoryAPINew = () => {
 
       const uniqueType = await inventoryAPI.checkNameUnique(request, { type: TYPE, name: typeName }, accessToken);
       expectNoServerError(uniqueType);
-      if (!clientErrorCodes.includes(uniqueType.status)) {
-        expect(Number(uniqueType.data), JSON.stringify(uniqueType.data)).toBe(0);
-      }
+      expectStatusIn(uniqueType, successCodes);
+      expect(Number(uniqueType.data), JSON.stringify(uniqueType.data)).toBe(0);
 
       const typeResponse = await inventoryAPI.createInventoryType(request, { name: typeName }, accessToken);
       expect(successCodes, JSON.stringify(typeResponse.data)).toContain(typeResponse.status);
@@ -159,39 +165,31 @@ export const runInventoryAPINew = () => {
 
       const typeById = await inventoryAPI.getInventoryTypeById(request, typeId as number, accessToken);
       expectNoServerError(typeById);
-      if (!clientErrorCodes.includes(typeById.status)) {
-        expect(successCodes).toContain(typeById.status);
-        expect(typeById.data?.id, JSON.stringify(typeById.data)).toBe(typeId);
-      }
+      expect(successCodes).toContain(typeById.status);
+      expect(typeById.data?.id, JSON.stringify(typeById.data)).toBe(typeId);
 
       const subtypeById = await inventoryAPI.getInventorySubtypeById(request, subtypeId as number, accessToken);
       expectNoServerError(subtypeById);
-      if (!clientErrorCodes.includes(subtypeById.status)) {
-        expect(successCodes).toContain(subtypeById.status);
-        expect(subtypeById.data?.id, JSON.stringify(subtypeById.data)).toBe(subtypeId);
-      }
+      expect(successCodes).toContain(subtypeById.status);
+      expect(subtypeById.data?.id, JSON.stringify(subtypeById.data)).toBe(subtypeId);
 
       const noAuthTypeUpdate = await inventoryAPI.updateInventoryType(request, { id: typeId, name: `${typeName} NoAuth` });
       expectClientError(noAuthTypeUpdate);
 
       const typeAfterNoAuth = await inventoryAPI.getInventoryTypeById(request, typeId as number, accessToken);
       expectNoServerError(typeAfterNoAuth);
-      if (!clientErrorCodes.includes(typeAfterNoAuth.status)) {
-        expect(successCodes).toContain(typeAfterNoAuth.status);
-        expect(typeAfterNoAuth.data?.id, JSON.stringify(typeAfterNoAuth.data)).toBe(typeId);
-        if (typeAfterNoAuth.data?.name !== undefined) expect(typeAfterNoAuth.data.name, JSON.stringify(typeAfterNoAuth.data)).toBe(typeName);
-      }
+      expect(successCodes).toContain(typeAfterNoAuth.status);
+      expect(typeAfterNoAuth.data?.id, JSON.stringify(typeAfterNoAuth.data)).toBe(typeId);
+      if (typeAfterNoAuth.data?.name !== undefined) expect(typeAfterNoAuth.data.name, JSON.stringify(typeAfterNoAuth.data)).toBe(typeName);
 
       const noAuthSubtypeUpdate = await inventoryAPI.updateInventorySubtype(request, { id: subtypeId, name: `${subtypeName} NoAuth` });
       expectClientError(noAuthSubtypeUpdate);
 
       const subtypeAfterNoAuth = await inventoryAPI.getInventorySubtypeById(request, subtypeId as number, accessToken);
       expectNoServerError(subtypeAfterNoAuth);
-      if (!clientErrorCodes.includes(subtypeAfterNoAuth.status)) {
-        expect(successCodes).toContain(subtypeAfterNoAuth.status);
-        expect(subtypeAfterNoAuth.data?.id, JSON.stringify(subtypeAfterNoAuth.data)).toBe(subtypeId);
-        if (subtypeAfterNoAuth.data?.name !== undefined) expect(subtypeAfterNoAuth.data.name, JSON.stringify(subtypeAfterNoAuth.data)).toBe(subtypeName);
-      }
+      expect(successCodes).toContain(subtypeAfterNoAuth.status);
+      expect(subtypeAfterNoAuth.data?.id, JSON.stringify(subtypeAfterNoAuth.data)).toBe(subtypeId);
+      if (subtypeAfterNoAuth.data?.name !== undefined) expect(subtypeAfterNoAuth.data.name, JSON.stringify(subtypeAfterNoAuth.data)).toBe(subtypeName);
     });
 
     test('создает, читает и обновляет наименование инвентаря', async ({ request }) => {
@@ -213,10 +211,8 @@ export const runInventoryAPINew = () => {
 
       const byId = await inventoryAPI.getOneInventory(request, inventoryId, accessToken);
       expectNoServerError(byId);
-      if (!clientErrorCodes.includes(byId.status)) {
-        expect(successCodes).toContain(byId.status);
-        expect(byId.data?.id, JSON.stringify(byId.data)).toBe(inventoryId);
-      }
+      expect(successCodes).toContain(byId.status);
+      expect(byId.data?.id, JSON.stringify(byId.data)).toBe(inventoryId);
 
       const updatedName = `${inventoryName} Updated`;
       const update = await inventoryAPI.updateInventory(
@@ -247,13 +243,11 @@ export const runInventoryAPINew = () => {
 
       const persisted = await inventoryAPI.getOneInventory(request, inventoryId, accessToken);
       expectNoServerError(persisted);
-      if (!clientErrorCodes.includes(persisted.status)) {
-        expect(successCodes).toContain(persisted.status);
-        expect(persisted.data?.id, JSON.stringify(persisted.data)).toBe(inventoryId);
-        expect(persisted.data?.name, JSON.stringify(persisted.data)).toBe(updatedName);
-        expect(persisted.data?.attention, JSON.stringify(persisted.data)).toBe(true);
-        expect(persisted.data?.description, JSON.stringify(persisted.data)).toBe('Updated by API autotest');
-      }
+      expect(successCodes).toContain(persisted.status);
+      expect(persisted.data?.id, JSON.stringify(persisted.data)).toBe(inventoryId);
+      expect(persisted.data?.name, JSON.stringify(persisted.data)).toBe(updatedName);
+      expect(persisted.data?.attention, JSON.stringify(persisted.data)).toBe(true);
+      expect(persisted.data?.description, JSON.stringify(persisted.data)).toBe('Updated by API autotest');
 
       const noAuthUpdate = await inventoryAPI.updateInventory(
         request,
@@ -268,11 +262,9 @@ export const runInventoryAPINew = () => {
 
       const persistedAfterNoAuth = await inventoryAPI.getOneInventory(request, inventoryId, accessToken);
       expectNoServerError(persistedAfterNoAuth);
-      if (!clientErrorCodes.includes(persistedAfterNoAuth.status)) {
-        expect(successCodes).toContain(persistedAfterNoAuth.status);
-        expect(persistedAfterNoAuth.data?.attention, JSON.stringify(persistedAfterNoAuth.data)).toBe(true);
-        expect(persistedAfterNoAuth.data?.description, JSON.stringify(persistedAfterNoAuth.data)).toBe('Updated by API autotest');
-      }
+      expect(successCodes).toContain(persistedAfterNoAuth.status);
+      expect(persistedAfterNoAuth.data?.attention, JSON.stringify(persistedAfterNoAuth.data)).toBe(true);
+      expect(persistedAfterNoAuth.data?.description, JSON.stringify(persistedAfterNoAuth.data)).toBe('Updated by API autotest');
       inventoryName = updatedName;
     });
 
@@ -347,12 +339,10 @@ export const runInventoryAPINew = () => {
       expectNoServerError(attentionAfterArchive);
       expect(successCodes, JSON.stringify(attentionAfterArchive.data)).toContain(attentionAfterArchive.status);
       expect(getRows<ApiRow>(attentionAfterArchive.data).some((row) => row.id === currentInventoryId), JSON.stringify(attentionAfterArchive.data)).toBe(false);
-      const allAfterArchive = await inventoryAPI.getAllInventory(request, accessToken);
+      const allAfterArchive = await inventoryAPI.getInventoryPagination(request, inventoryPaginationDto({ searchString: inventoryName }), accessToken);
       expectNoServerError(allAfterArchive);
-      if (!clientErrorCodes.includes(allAfterArchive.status)) {
-        expect(successCodes, JSON.stringify(allAfterArchive.data)).toContain(allAfterArchive.status);
-        expect(getRows<ApiRow>(allAfterArchive.data).some((row) => row.id === currentInventoryId), JSON.stringify(allAfterArchive.data)).toBe(false);
-      }
+      expect(successCodes, JSON.stringify(allAfterArchive.data)).toContain(allAfterArchive.status);
+      expect(getRows<ApiRow>(allAfterArchive.data).some((row) => row.id === currentInventoryId), JSON.stringify(allAfterArchive.data)).toBe(false);
       inventoryId = undefined;
 
       const noAuthArchiveSubtype = await inventoryAPI.removeInventorySubtype(request, subtypeId as number);
@@ -389,32 +379,28 @@ export const runInventoryAPINew = () => {
     test('возвращает справочники и пагинации без серверных ошибок', async ({ request }) => {
       const types = await inventoryAPI.getInventoryTypes(request, accessToken);
       expectNoServerError(types);
-      if (!clientErrorCodes.includes(types.status)) {
-        expect(successCodes).toContain(types.status);
-        expect(Array.isArray(types.data), JSON.stringify(types.data)).toBe(true);
-      }
+      expect(successCodes).toContain(types.status);
+      expect(Array.isArray(types.data), JSON.stringify(types.data)).toBe(true);
 
       const subtypes = await inventoryAPI.getInventorySubtypes(request, accessToken);
       expectNoServerError(subtypes);
-      if (!clientErrorCodes.includes(subtypes.status)) {
-        expect(successCodes).toContain(subtypes.status);
-        expect(Array.isArray(subtypes.data), JSON.stringify(subtypes.data)).toBe(true);
-      }
-
-      const inventory = await inventoryAPI.getAllInventory(request, accessToken);
-      expectNoServerError(inventory);
+      expect(successCodes).toContain(subtypes.status);
+      expect(Array.isArray(subtypes.data), JSON.stringify(subtypes.data)).toBe(true);
 
       const typePagination = await inventoryAPI.getTypePagination(request, inventoryPaginationDto(), accessToken);
       expectNoServerError(typePagination);
-      if (!clientErrorCodes.includes(typePagination.status)) expectPaginationContract(typePagination.data);
+      expectStatusIn(typePagination, successCodes);
+      expectPaginationContract(typePagination.data);
 
       const subtypePagination = await inventoryAPI.getSubtypePagination(request, inventoryPaginationDto(), accessToken);
       expectNoServerError(subtypePagination);
-      if (!clientErrorCodes.includes(subtypePagination.status)) expectPaginationContract(subtypePagination.data);
+      expectStatusIn(subtypePagination, successCodes);
+      expectPaginationContract(subtypePagination.data);
 
       const inventoryPagination = await inventoryAPI.getInventoryPagination(request, inventoryPaginationDto(), accessToken);
       expectNoServerError(inventoryPagination);
-      if (!clientErrorCodes.includes(inventoryPagination.status)) expectPaginationContract(inventoryPagination.data);
+      expectStatusIn(inventoryPagination, successCodes);
+      expectPaginationContract(inventoryPagination.data);
     });
 
     test('защитные payload и несуществующие id не приводят к 5xx', async ({ request }) => {

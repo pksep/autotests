@@ -5,7 +5,6 @@ import { MaterialsAPI } from '../../pages/API/APIMaterials';
 import { API_CONST } from '../../lib/Constants/APIConstants';
 import logger from '../../lib/utils/logger';
 import {
-  clientErrorCodes,
   expectMissingResource,
   expectNoServerError,
   expectPaginationContract,
@@ -14,6 +13,7 @@ import {
   getCount,
   getRows,
   successCodes,
+  expectStatusIn,
 } from '../../lib/helpers/APIAssertions';
 import { eventually, getAuthToken, uniqueApiSuffix } from '../../lib/helpers/APITestUtils';
 import { expectRepeatOperationRejectedOrIdempotent } from '../../lib/helpers/APIDataInvariants';
@@ -383,11 +383,9 @@ export const runCompaniesAPINew = () => {
         accessToken,
       );
       expectNoServerError(materialInclude);
-      if (!clientErrorCodes.includes(materialInclude.status)) {
-        expect(successCodes).toContain(materialInclude.status);
-        expect(Array.isArray(materialInclude.data?.companies), JSON.stringify(materialInclude.data)).toBe(true);
-        expect(materialInclude.data.companies.some((company: EntityLike) => company.id === companyId)).toBe(true);
-      }
+      expect(successCodes).toContain(materialInclude.status);
+      expect(Array.isArray(materialInclude.data?.companies), JSON.stringify(materialInclude.data)).toBe(true);
+      expect(materialInclude.data.companies.some((company: EntityLike) => company.id === companyId)).toBe(true);
     });
 
     test('читает компанию по id и include contacts', async ({ request }) => {
@@ -401,11 +399,9 @@ export const runCompaniesAPINew = () => {
 
       const include = await companiesAPI.getInclude(request, { id: companyId, includes: ['contacts'] }, accessToken);
       expectNoServerError(include);
-      if (!clientErrorCodes.includes(include.status)) {
-        expect(successCodes).toContain(include.status);
-        expect(Array.isArray(include.data?.contacts), JSON.stringify(include.data)).toBe(true);
-        expect(include.data.contacts.some((contact: EntityLike) => contact.id === contactId)).toBe(true);
-      }
+      expect(successCodes).toContain(include.status);
+      expect(Array.isArray(include.data?.contacts), JSON.stringify(include.data)).toBe(true);
+      expect(include.data.contacts.some((contact: EntityLike) => contact.id === contactId)).toBe(true);
     });
 
 
@@ -435,14 +431,12 @@ export const runCompaniesAPINew = () => {
       if (contactId) {
         const includeContact = await contactsAPI.getInclude(request, { id: contactId, includes: ['companies'] }, accessToken);
         expectNoServerError(includeContact);
-        if (!clientErrorCodes.includes(includeContact.status)) {
-          expect(successCodes).toContain(includeContact.status);
-          expect(Array.isArray(includeContact.data?.companies), JSON.stringify(includeContact.data)).toBe(true);
-          expect(
-            includeContact.data.companies.some((company: EntityLike) => company.id === currentCompanyId && company.ban !== true),
-            JSON.stringify(includeContact.data),
-          ).toBe(false);
-        }
+        expect(successCodes).toContain(includeContact.status);
+        expect(Array.isArray(includeContact.data?.companies), JSON.stringify(includeContact.data)).toBe(true);
+        expect(
+          includeContact.data.companies.some((company: EntityLike) => company.id === currentCompanyId && company.ban !== true),
+          JSON.stringify(includeContact.data),
+        ).toBe(false);
       }
 
       const secondArchive = await companiesAPI.banCompany(request, currentCompanyId, accessToken);
@@ -517,7 +511,8 @@ export const runCompaniesAPINew = () => {
     test('поддерживает фильтр по типу и пустой поиск без 5xx', async ({ request }) => {
       const buyer = await companiesAPI.getCompaniesPagination(request, companyPaginationDto({ filterByTypes: ['buyer'] }), accessToken);
       expectNoServerError(buyer);
-      if (!clientErrorCodes.includes(buyer.status)) expect(successCodes).toContain(buyer.status);
+      expectStatusIn(buyer, successCodes);
+      expect(successCodes).toContain(buyer.status);
 
       const empty = await companiesAPI.getCompaniesPagination(
         request,

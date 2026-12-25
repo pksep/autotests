@@ -13,6 +13,7 @@ import { ENV, SELECTORS } from '../config'; // Import environment and selector c
 import { Input } from './Input'; // Import the Input helper class for handling input fields
 import { Button } from './Button'; // Import the Button helper class for handling button clicks
 import logger from './utils/logger'; // Import logger utility for logging messages
+import { API_REQUEST_TIMEOUT_MS, timedApiRequest } from './helpers/APIRequestTiming';
 
 export class APIPageObject extends AbstractPage {
   
@@ -80,8 +81,9 @@ export class APIPageObject extends AbstractPage {
       headers?: Record<string, string>;
       accessToken?: string;
       json?: boolean;
+      timeout?: number;
     } = {},
-  ): Promise<{ status: number; data: any; headers: Record<string, string>; method?: string; url?: string }> {
+  ): Promise<{ status: number; data: any; headers: Record<string, string>; method?: string; url?: string; durationMs: number }> {
     const headers = {
       ...(options.json === false ? {} : { 'Content-Type': 'application/json' }),
       compress: 'no-compress',
@@ -91,12 +93,13 @@ export class APIPageObject extends AbstractPage {
 
     const requestOptions = {
       headers,
+      timeout: options.timeout ?? API_REQUEST_TIMEOUT_MS,
       ...(options.multipart === undefined ? {} : { multipart: options.multipart }),
       ...(options.form === undefined ? {} : { form: options.form }),
       ...(options.data === undefined ? {} : { data: options.data }),
     };
 
-    const response =
+    const { response, durationMs } = await timedApiRequest(method, url, requestOptions.timeout, async () =>
       method === 'GET'
         ? await requestContext.get(url, requestOptions)
         : method === 'POST'
@@ -105,9 +108,9 @@ export class APIPageObject extends AbstractPage {
             ? await requestContext.put(url, requestOptions)
             : method === 'DELETE'
               ? await requestContext.delete(url, requestOptions)
-              : await requestContext.patch(url, requestOptions);
+              : await requestContext.patch(url, requestOptions));
 
-    return this.apiResult(response, method);
+    return { ...await this.apiResult(response, method), durationMs };
   }
 
   /**

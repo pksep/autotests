@@ -6,6 +6,7 @@ const {
   expectRowsResponse,
   expectPaginationContract,
   expectStatusIn,
+  expectApiContract,
 } = require('../lib/helpers/APIAssertions');
 
 let checked = 0;
@@ -36,6 +37,13 @@ for (const status of [401, 403, 404, 409, 429, 500, 502]) {
   checked++;
 }
 assert.doesNotThrow(() => expectStatusIn({ status: 200, data: true }, [200]));
+checked++;
+for (const status of [400, 401, 403, 404, 409, 422, 429, 500, 502]) {
+  rejectInvalid(() => expectApiContract({ status, data: { message: 'simulated failure' } }, { shape: 'pagination' }),
+    `A positive contract must reject HTTP ${status}`);
+  checked++;
+}
+assert.doesNotThrow(() => expectApiContract({ status: 200, data: { count: 0, rows: [] } }, { shape: 'pagination' }));
 checked++;
 async function checkTransportFailures() {
   const { DeficitsAPI } = require('../pages/API/APIDeficits');

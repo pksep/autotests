@@ -4,7 +4,7 @@ import { ENV } from '../../config';
 import logger from '../../lib/utils/logger';
 
 export class UsersAPI extends APIPageObject {
-  constructor(page: Page) {
+  constructor(page: Page | null) {
     super(page);
   }
 
@@ -30,8 +30,7 @@ export class UsersAPI extends APIPageObject {
   ];
 
   async createUser(request: APIRequestContext, userData: any, _userId: string, authToken?: string) {
-    logger.info(`Creating user with data:`, userData);
-    logger.log(`🔍 Auth token: ${authToken ? authToken.substring(0, 50) + '...' : 'none'}`);
+    logger.info('Creating API test user');
 
     const response = await this.apiRequest(request, 'POST', ENV.API_BASE_URL + 'api/users', {
       headers: this.authHeaders(authToken),
@@ -40,7 +39,6 @@ export class UsersAPI extends APIPageObject {
     });
 
     logger.log(`🔍 Create user response status: ${response.status}`);
-    logger.log(`🔍 Create user response data:`, response.data);
 
     if (response.status >= 200 && response.status < 300) {
       logger.info(`User created successfully`);
@@ -52,7 +50,7 @@ export class UsersAPI extends APIPageObject {
   }
 
   async updateUser(request: APIRequestContext, userData: any, _userId: string, authToken?: string) {
-    logger.info(`Updating user with data:`, userData);
+    logger.info('Updating API test user');
 
     const response = await this.apiRequest(request, 'POST', ENV.API_BASE_URL + 'api/users/update', {
       headers: this.authHeaders(authToken),

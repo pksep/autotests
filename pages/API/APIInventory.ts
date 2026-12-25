@@ -135,13 +135,6 @@ export class InventoryAPI extends APIPageObject {
     });
   }
 
-  async getAllInventory(request: APIRequestContext, accessToken?: string) {
-    logger.info(`Getting all inventary items`);
-    return this.apiRequest(request, 'GET', this.base() + '/name/', {
-      accessToken: this.token(accessToken),
-    });
-  }
-
   async getArchivedInventory(request: APIRequestContext, dto: Record<string, unknown>, accessToken?: string) {
     return this.apiRequest(request, 'POST', this.base() + '/name/archive/', {
       data: dto,

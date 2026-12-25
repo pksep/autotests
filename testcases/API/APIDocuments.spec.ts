@@ -5,10 +5,8 @@ import { API_CONST } from '../../lib/Constants/APIConstants';
 import logger from '../../lib/utils/logger';
 import {
   clientErrorCodes,
-  expectApiContract,
   expectNoServerError,
   expectClientError,
-  expectErrorResponseContract,
   expectPaginationContract,
   expectUnauthorizedOrForbidden,
   getRows,
@@ -293,11 +291,9 @@ export const runDocumentsAPINew = () => {
 
       const archivedById = await documentsAPI.getFileById(request, currentDocumentId, true, accessToken);
       expectNoServerError(archivedById);
-      if (!clientErrorCodes.includes(archivedById.status)) {
-        expect(successCodes, JSON.stringify(archivedById.data)).toContain(archivedById.status);
-        expect(Number(archivedById.data?.id), JSON.stringify(archivedById.data)).toBe(currentDocumentId);
-        expect(archivedById.data?.ban, JSON.stringify(archivedById.data)).toBe(true);
-      }
+      expect(successCodes, JSON.stringify(archivedById.data)).toContain(archivedById.status);
+      expect(Number(archivedById.data?.id), JSON.stringify(archivedById.data)).toBe(currentDocumentId);
+      expect(archivedById.data?.ban, JSON.stringify(archivedById.data)).toBe(true);
 
       expect(await waitForDocumentAbsentFromActivePagination(request, currentDocumentId, updatedName, accessToken)).toBe(true);
 
@@ -496,14 +492,20 @@ export const runDocumentsAPINew = () => {
       expectNoServerError(attachArchived);
       expect([...successCodes, 400, 404, 409, 410, 422], JSON.stringify(attachArchived.data)).toContain(attachArchived.status);
 
-      const archiveAfterAttachAttempt = await documentsAPI.archiveDocument(request, documentId, true, accessToken);
-      expectNoServerError(archiveAfterAttachAttempt);
-      expectRepeatOperationRejectedOrIdempotent(archive.status, archiveAfterAttachAttempt.status, successCodes, [400, 404, 409, 410, 422]);
-
       const documentsAfterAttachAttempt = await getEquipmentDocuments(request, equipmentId as number, accessToken);
-      expect(documentsAfterAttachAttempt.some((row) => row.id === documentId), JSON.stringify(documentsAfterAttachAttempt)).toBe(false);
+      const reattached = documentsAfterAttachAttempt.some((row) => row.id === documentId);
+      if (reattached) {
+        // An explicit archive of an already archived document does not detach it again.
+        const restore = await documentsAPI.setDocumentArchived(request, documentId, false, false, accessToken);
+        expect(successCodes, 'Restore the test document before cleaning up its link').toContain(restore.status);
+        const cleanup = await documentsAPI.archiveDocument(request, documentId, true, accessToken);
+        expect(successCodes, 'Archive the test document and remove the unexpected link').toContain(cleanup.status);
+        const cleaned = await getEquipmentDocuments(request, equipmentId as number, accessToken);
+        expect(cleaned.some(row => row.id === documentId), 'The test document link must be cleaned up').toBe(false);
+      }
 
       documentIds.splice(documentIds.indexOf(documentId), 1);
+      expect(reattached, `PUT /api/documents/attach-to-entity returned HTTP ${attachArchived.status} for an archived document`).toBe(false);
     });
 
 
@@ -598,17 +600,13 @@ export const runDocumentsAPINew = () => {
       ]) {
         const page = await documentsAPI.getDocumentsByParams(request, documentsPaginationDto({ searchString: payload }), accessToken);
         expectNoServerError(page);
-        if (!clientErrorCodes.includes(page.status)) {
-          expect(successCodes).toContain(page.status);
-          expectPaginationContract(page.data);
-        }
+        expect(successCodes).toContain(page.status);
+        expectPaginationContract(page.data);
 
         const checkName = await documentsAPI.checkNameExisting(request, { name: payload }, accessToken);
         expectNoServerError(checkName);
-        if (!clientErrorCodes.includes(checkName.status)) {
-          expect(successCodes).toContain(checkName.status);
-          expect(Number(checkName.data), JSON.stringify(checkName.data)).toBeGreaterThanOrEqual(0);
-        }
+        expect(successCodes).toContain(checkName.status);
+        expect(Number(checkName.data), JSON.stringify(checkName.data)).toBeGreaterThanOrEqual(0);
       }
     });
 

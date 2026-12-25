@@ -6,12 +6,12 @@ import { ProductsAPI } from '../../pages/API/APIProducts';
 import { CompaniesAPI } from '../../pages/API/APICompanies';
 import { API_CONST } from '../../lib/Constants/APIConstants';
 import {
-  clientErrorCodes,
   expectNoServerError,
   expectClientError,
   expectRowsResponse,
   getRows,
   successCodes,
+  expectStatusIn,
 } from '../../lib/helpers/APIAssertions';
 import { eventually, getAuthToken, uniqueApiSuffix } from '../../lib/helpers/APITestUtils';
 import { expectRepeatOperationRejectedOrIdempotent } from '../../lib/helpers/APIDataInvariants';
@@ -399,11 +399,9 @@ export const runDeficitsAPINew = () => {
     test('читает таблицу дефицитов', async ({ request }) => {
       const table = await deficitsAPI.getDeficitTable(request, accessToken);
       expectNoServerError(table);
-      if (!clientErrorCodes.includes(table.status)) {
-        expect(successCodes, JSON.stringify(table.data)).toContain(table.status);
-        for (const row of getRows<ApiRow>(table.data)) {
-          expectDeficitTableShape(row);
-        }
+      expect(successCodes, JSON.stringify(table.data)).toContain(table.status);
+      for (const row of getRows<ApiRow>(table.data)) {
+        expectDeficitTableShape(row);
       }
 
     });
@@ -411,7 +409,7 @@ export const runDeficitsAPINew = () => {
     test('обновляет и восстанавливает строку таблицы дефицитов', async ({ request }) => {
       const table = await deficitsAPI.getDeficitTable(request, accessToken);
       expectNoServerError(table);
-      test.skip(clientErrorCodes.includes(table.status), 'Deficit table недоступна.');
+      expectStatusIn(table, successCodes);
 
       const row = getRows<ApiRow>(table.data).find((item) => item.id);
       test.skip(!row, 'В таблице дефицитов нет строк для безопасного update/restore.');
@@ -453,9 +451,8 @@ export const runDeficitsAPINew = () => {
       try {
         const parents = await deficitsAPI.getMaterialParents(request, material.materialId, accessToken);
         expectNoServerError(parents);
-        if (!clientErrorCodes.includes(parents.status)) {
-          expectMaterialParentsContract(parents.data);
-        }
+        expectStatusIn(parents, successCodes);
+        expectMaterialParentsContract(parents.data);
 
       } finally {
         await archiveIsolatedMaterial(request, material, accessToken);
@@ -578,13 +575,11 @@ export const runDeficitsAPINew = () => {
         accessToken,
       );
       expectNoServerError(archiveSearch);
-      if (!clientErrorCodes.includes(archiveSearch.status)) {
-        expect(successCodes, JSON.stringify(archiveSearch.data)).toContain(archiveSearch.status);
-        expect(
-          getRows<ApiRow>(archiveSearch.data).some((row) => Number(row.id) === materialId),
-          JSON.stringify(archiveSearch.data),
-        ).toBe(true);
-      }
+      expect(successCodes, JSON.stringify(archiveSearch.data)).toContain(archiveSearch.status);
+      expect(
+        getRows<ApiRow>(archiveSearch.data).some((row) => Number(row.id) === materialId),
+        JSON.stringify(archiveSearch.data),
+      ).toBe(true);
 
 
       const secondArchive = await materialsAPI.banMaterial(request, materialId, accessToken);

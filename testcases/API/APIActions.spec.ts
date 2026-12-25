@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { ActionsAPI } from '../../pages/API/APIActions';
-import { ApiResult, clientErrorCodes, expectNoServerError, expectClientError, expectRowsResponse, getRows, serverErrorCodes, successCodes } from '../../lib/helpers/APIAssertions';
+import { ApiResult, expectNoServerError, expectClientError, expectRowsResponse, serverErrorCodes, successCodes } from '../../lib/helpers/APIAssertions';
 import { getAuthToken } from '../../lib/helpers/APITestUtils';
 import logger from '../../lib/utils/logger';
 
@@ -49,10 +49,8 @@ export const runActionsAPINew = () => {
       const response = await actionsAPI.getByParams(request, actionsDto(), accessToken);
 
       expectNoServerError(response);
-      if (!clientErrorCodes.includes(response.status)) {
-        expect(successCodes, JSON.stringify(response.data)).toContain(response.status);
-        expectRowsResponse(response.data);
-      }
+      expect(successCodes, JSON.stringify(response.data)).toContain(response.status);
+      expectRowsResponse(response.data);
     });
 
     test('фронтовые фильтры не приводят к 5xx', async ({ request }) => {

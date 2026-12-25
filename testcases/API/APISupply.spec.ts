@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { SupplyAPI } from '../../pages/API/APISupply';
 import logger from '../../lib/utils/logger';
-import { clientErrorCodes, expectNoServerError, expectRouteNotExposed, successCodes } from '../../lib/helpers/APIAssertions';
+import { expectNoServerError, expectRouteNotExposed, successCodes } from '../../lib/helpers/APIAssertions';
 import { getAuthToken } from '../../lib/helpers/APITestUtils';
 
 const supplyAPI = new SupplyAPI(null);
@@ -21,17 +21,13 @@ export const runSupplyAPINew = () => {
     test('возвращает новый номер заказа поставки без серверной ошибки', async ({ request }) => {
       const response = await supplyAPI.getNewNumberOrder(request, accessToken);
       expectNoServerError(response);
-      if (!clientErrorCodes.includes(response.status)) {
-        expect(successCodes, JSON.stringify(response.data)).toContain(response.status);
-        expect(String(response.data ?? ''), JSON.stringify(response.data)).toBeTruthy();
-      }
+      expect(successCodes, JSON.stringify(response.data)).toContain(response.status);
+      expect(String(response.data ?? ''), JSON.stringify(response.data)).toBeTruthy();
 
       const repeat = await supplyAPI.getNewNumberOrder(request, accessToken);
       expectNoServerError(repeat);
-      if (!clientErrorCodes.includes(repeat.status)) {
-        expect(successCodes, JSON.stringify(repeat.data)).toContain(repeat.status);
-        expect(String(repeat.data ?? ''), JSON.stringify(repeat.data)).toBeTruthy();
-      }
+      expect(successCodes, JSON.stringify(repeat.data)).toContain(repeat.status);
+      expect(String(repeat.data ?? ''), JSON.stringify(repeat.data)).toBeTruthy();
     });
 
     test.describe('Supply API: defensive-сценарии', () => {

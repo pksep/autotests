@@ -10,7 +10,7 @@ import { UsersAPI } from '../../pages/API/APIUsers';
 import { OperationAPI } from '../../pages/API/APIOperation';
 import { API_CONST } from '../../lib/Constants/APIConstants';
 import logger from '../../lib/utils/logger';
-import type { ApiResult } from '../../lib/helpers/APIAssertions';
+
 import {
   clientErrorCodes,
   expectApiContract,
@@ -27,6 +27,7 @@ import {
   successCodes,
   expectRowsResponse,
   expectStatusIn,
+  ApiResult,
 } from '../../lib/helpers/APIAssertions';
 import { eventually, getAuthToken, uniqueApiSuffix } from '../../lib/helpers/APITestUtils';
 import { getProductionRequiredReadyDates } from '../../lib/helpers/ProductionRequiredReadyDates';
@@ -1260,9 +1261,7 @@ export const runProductionTasksAPINew = () => {
           accessToken,
         );
         expectNoServerError(dueDateResponse);
-        if (!clientErrorCodes.includes(dueDateResponse.status)) {
-          expect(successCodes).toContain(dueDateResponse.status);
-        }
+        expect(successCodes).toContain(dueDateResponse.status);
 
         const byIdAfterDueDate = await productionTasksAPI.getProductionTaskById(request, createdProductionTaskId, accessToken);
         expect(byIdAfterDueDate.status).toBe(200);
@@ -1279,9 +1278,7 @@ export const runProductionTasksAPINew = () => {
           accessToken,
         );
         expectNoServerError(updateOperationPos);
-        if (!clientErrorCodes.includes(updateOperationPos.status)) {
-          expect(successCodes).toContain(updateOperationPos.status);
-        }
+        expect(successCodes).toContain(updateOperationPos.status);
 
         if (source.availableQuantity >= 2) {
           const beforeAdd = await productionTasksAPI.getProductionTaskById(request, createdProductionTaskId, accessToken);
@@ -1294,9 +1291,7 @@ export const runProductionTasksAPINew = () => {
             accessToken,
           );
           expectNoServerError(addOperationPos);
-          if (!clientErrorCodes.includes(addOperationPos.status)) {
-            expect(successCodes).toContain(addOperationPos.status);
-          }
+          expect(successCodes).toContain(addOperationPos.status);
 
           addedOperationPosId = Number(getQueueData(addOperationPos.data)?.id) || undefined;
           if (!addedOperationPosId) {
@@ -1321,9 +1316,7 @@ export const runProductionTasksAPINew = () => {
             accessToken,
           );
           expectNoServerError(banOperationPos);
-          if (!clientErrorCodes.includes(banOperationPos.status)) {
-            expect(successCodes).toContain(banOperationPos.status);
-          }
+          expect(successCodes).toContain(banOperationPos.status);
           addedOperationPosId = undefined;
         }
 
@@ -1333,9 +1326,7 @@ export const runProductionTasksAPINew = () => {
           accessToken,
         );
         expectNoServerError(archiveTask);
-        if (!clientErrorCodes.includes(archiveTask.status)) {
-          expect(successCodes).toContain(archiveTask.status);
-        }
+        expect(successCodes).toContain(archiveTask.status);
 
         let activeAfterArchive: ApiResult | undefined;
         let archiveAfterArchive: ApiResult | undefined;
@@ -1377,7 +1368,9 @@ export const runProductionTasksAPINew = () => {
         archiveAfterArchive = archivedState.archiveAfterArchive;
         expectNoServerError(activeAfterArchive);
         expectNoServerError(archiveAfterArchive);
-        if (!clientErrorCodes.includes(activeAfterArchive.status) && !clientErrorCodes.includes(archiveAfterArchive.status)) {
+        expectStatusIn(activeAfterArchive, successCodes);
+        expectStatusIn(archiveAfterArchive, successCodes);
+        {
           expect(successCodes).toContain(activeAfterArchive.status);
           expect(successCodes).toContain(archiveAfterArchive.status);
           expectArchivedOnlyInArchiveSelection(
@@ -1389,11 +1382,9 @@ export const runProductionTasksAPINew = () => {
 
         const archivedById = await productionTasksAPI.getProductionTaskById(request, createdProductionTaskId, accessToken);
         expectNoServerError(archivedById);
-        if (!clientErrorCodes.includes(archivedById.status)) {
-          expect(successCodes).toContain(archivedById.status);
-          expect(Number(archivedById.data?.id), JSON.stringify(archivedById.data)).toBe(createdProductionTaskId);
-          expect(archivedById.data?.ban ?? true, JSON.stringify(archivedById.data)).not.toBe(false);
-        }
+        expect(successCodes).toContain(archivedById.status);
+        expect(Number(archivedById.data?.id), JSON.stringify(archivedById.data)).toBe(createdProductionTaskId);
+        expect(archivedById.data?.ban ?? true, JSON.stringify(archivedById.data)).not.toBe(false);
 
         const secondArchiveTask = await productionTasksAPI.banProductionTask(
           request,
@@ -1488,12 +1479,10 @@ export const runProductionTasksAPINew = () => {
         accessToken,
       );
       expectNoServerError(list);
-      if (!clientErrorCodes.includes(list.status)) {
-        expect(successCodes).toContain(list.status);
-        expectApiContract(list, { shape: 'pagination', schema: paginationOf(productionTaskResponseSchema) });
-        expect(getCount(list.data), JSON.stringify(list.data)).toBeGreaterThanOrEqual(0);
-        expectRowsResponse(list.data);
-      }
+      expect(successCodes).toContain(list.status);
+      expectApiContract(list, { shape: 'pagination', schema: paginationOf(productionTaskResponseSchema) });
+      expect(getCount(list.data), JSON.stringify(list.data)).toBeGreaterThanOrEqual(0);
+      expectRowsResponse(list.data);
 
       const listWithOperations = await productionTasksAPI.getProductionTaskWithOperationsPaginate(
         request,
@@ -1501,11 +1490,9 @@ export const runProductionTasksAPINew = () => {
         accessToken,
       );
       expectNoServerError(listWithOperations);
-      if (!clientErrorCodes.includes(listWithOperations.status)) {
-        expect(successCodes).toContain(listWithOperations.status);
-        expectApiContract(listWithOperations, { shape: 'pagination', schema: paginationOf(productionTaskResponseSchema) });
-        expectPaginationContract(listWithOperations.data, 5);
-      }
+      expect(successCodes).toContain(listWithOperations.status);
+      expectApiContract(listWithOperations, { shape: 'pagination', schema: paginationOf(productionTaskResponseSchema) });
+      expectPaginationContract(listWithOperations.data, 5);
 
     });
 
@@ -1516,11 +1503,9 @@ export const runProductionTasksAPINew = () => {
         accessToken,
       );
       expectNoServerError(noMatch);
-      if (!clientErrorCodes.includes(noMatch.status)) {
-        expect(successCodes).toContain(noMatch.status);
-        expect(getCount(noMatch.data), JSON.stringify(noMatch.data)).toBe(0);
-        expect(getRows(noMatch.data)).toEqual([]);
-      }
+      expect(successCodes).toContain(noMatch.status);
+      expect(getCount(noMatch.data), JSON.stringify(noMatch.data)).toBe(0);
+      expect(getRows(noMatch.data)).toEqual([]);
 
       const firstPage = await productionTasksAPI.getProductionTaskPaginate(
         request,
@@ -1528,11 +1513,9 @@ export const runProductionTasksAPINew = () => {
         accessToken,
       );
       expectNoServerError(firstPage);
-      if (!clientErrorCodes.includes(firstPage.status)) {
-        expect(successCodes).toContain(firstPage.status);
-        expectApiContract(firstPage, { shape: 'pagination', schema: paginationOf(productionTaskResponseSchema) });
-        expectPaginationContract(firstPage.data, 1);
-      }
+      expect(successCodes).toContain(firstPage.status);
+      expectApiContract(firstPage, { shape: 'pagination', schema: paginationOf(productionTaskResponseSchema) });
+      expectPaginationContract(firstPage.data, 1);
 
       const farPage = await productionTasksAPI.getProductionTaskPaginate(
         request,
@@ -1540,11 +1523,9 @@ export const runProductionTasksAPINew = () => {
         accessToken,
       );
       expectNoServerError(farPage);
-      if (!clientErrorCodes.includes(farPage.status)) {
-        expect(successCodes).toContain(farPage.status);
-        expectApiContract(farPage, { shape: 'pagination', schema: paginationOf(productionTaskResponseSchema) });
-        expectPaginationContract(farPage.data, 5);
-      }
+      expect(successCodes).toContain(farPage.status);
+      expectApiContract(farPage, { shape: 'pagination', schema: paginationOf(productionTaskResponseSchema) });
+      expectPaginationContract(farPage.data, 5);
     });
 
     test('читает производственное задание по id, если в базе есть активные ПЗ', async ({ request }) => {
@@ -1552,11 +1533,9 @@ export const runProductionTasksAPINew = () => {
 
       const byId = await productionTasksAPI.getProductionTaskById(request, firstTaskId as number, accessToken);
       expectNoServerError(byId);
-      if (!clientErrorCodes.includes(byId.status)) {
-        expect(successCodes).toContain(byId.status);
-        expectSchemaContract(byId.data, productionTaskResponseSchema);
-        expect(Number(byId.data?.id), JSON.stringify(byId.data)).toBe(firstTaskId);
-      }
+      expect(successCodes).toContain(byId.status);
+      expectSchemaContract(byId.data, productionTaskResponseSchema);
+      expect(Number(byId.data?.id), JSON.stringify(byId.data)).toBe(firstTaskId);
     });
 
     test('возвращает задачи по пользователю, оборудованию и операции без серверных ошибок', async ({ request }) => {
@@ -1566,10 +1545,8 @@ export const runProductionTasksAPINew = () => {
         accessToken,
       );
       expectNoServerError(byUser);
-      if (!clientErrorCodes.includes(byUser.status)) {
-        expect(successCodes).toContain(byUser.status);
-        expect(byUser.data, JSON.stringify(byUser.data)).toBeTruthy();
-      }
+      expect(successCodes).toContain(byUser.status);
+      expect(byUser.data, JSON.stringify(byUser.data)).toBeTruthy();
 
       if (firstEquipmentId) {
         const byEquipment = await productionTasksAPI.getTaskByEquipment(
@@ -1578,10 +1555,8 @@ export const runProductionTasksAPINew = () => {
           accessToken,
         );
         expectNoServerError(byEquipment);
-        if (!clientErrorCodes.includes(byEquipment.status)) {
-          expect(successCodes).toContain(byEquipment.status);
-          expect(byEquipment.data, JSON.stringify(byEquipment.data)).toBeTruthy();
-        }
+        expect(successCodes).toContain(byEquipment.status);
+        expect(byEquipment.data, JSON.stringify(byEquipment.data)).toBeTruthy();
       }
 
       expect(firstOperationTypeId, 'Operation type id was not prepared in production task data.').toBeTruthy();
@@ -1591,10 +1566,8 @@ export const runProductionTasksAPINew = () => {
         accessToken,
       );
       expectNoServerError(byOperation);
-      if (!clientErrorCodes.includes(byOperation.status)) {
-        expect(successCodes).toContain(byOperation.status);
-        expect(byOperation.data, JSON.stringify(byOperation.data)).toBeTruthy();
-      }
+      expect(successCodes).toContain(byOperation.status);
+      expect(byOperation.data, JSON.stringify(byOperation.data)).toBeTruthy();
     });
 
     test('не возвращает архивные детали, сборки и изделия в производстве', async ({ request }) => {
@@ -1610,10 +1583,8 @@ export const runProductionTasksAPINew = () => {
         accessToken,
       );
       expectNoServerError(listWithOperations);
-      if (!clientErrorCodes.includes(listWithOperations.status)) {
-        expect(successCodes, JSON.stringify(listWithOperations.data)).toContain(listWithOperations.status);
-        collectArchiveViolations(listWithOperations.data, 'production-task/list-with-operations');
-      }
+      expect(successCodes, JSON.stringify(listWithOperations.data)).toContain(listWithOperations.status);
+      collectArchiveViolations(listWithOperations.data, 'production-task/list-with-operations');
 
       const byRegressionUser = await productionTasksAPI.getProductionTaskByUser(
         request,
@@ -1621,14 +1592,12 @@ export const runProductionTasksAPINew = () => {
         accessToken,
       );
       expectNoServerError(byRegressionUser);
-      if (!clientErrorCodes.includes(byRegressionUser.status)) {
-        expect(successCodes, JSON.stringify(byRegressionUser.data)).toContain(byRegressionUser.status);
-        collectArchiveViolations(byRegressionUser.data, `production-task/by-user/${PRODUCTION_ACTIVE_ENTITY_ARCHIVE_USER_ID}`);
-        if (JSON.stringify(byRegressionUser.data).includes(PRODUCTION_ACTIVE_ENTITY_ARCHIVE_REGRESSION_TEXT)) {
-          archivedProductionEntities.push(
-            `production-task/by-user/${PRODUCTION_ACTIVE_ENTITY_ARCHIVE_USER_ID}: contains archived regression entity ${PRODUCTION_ACTIVE_ENTITY_ARCHIVE_REGRESSION_TEXT}`,
-          );
-        }
+      expect(successCodes, JSON.stringify(byRegressionUser.data)).toContain(byRegressionUser.status);
+      collectArchiveViolations(byRegressionUser.data, `production-task/by-user/${PRODUCTION_ACTIVE_ENTITY_ARCHIVE_USER_ID}`);
+      if (JSON.stringify(byRegressionUser.data).includes(PRODUCTION_ACTIVE_ENTITY_ARCHIVE_REGRESSION_TEXT)) {
+        archivedProductionEntities.push(
+          `production-task/by-user/${PRODUCTION_ACTIVE_ENTITY_ARCHIVE_USER_ID}: contains archived regression entity ${PRODUCTION_ACTIVE_ENTITY_ARCHIVE_REGRESSION_TEXT}`,
+        );
       }
 
       for (const workingType of ['ass', 'metall']) {
@@ -1638,10 +1607,8 @@ export const runProductionTasksAPINew = () => {
           accessToken,
         );
         expectNoServerError(plan);
-        if (!clientErrorCodes.includes(plan.status)) {
-          expect(successCodes, JSON.stringify(plan.data)).toContain(plan.status);
-          collectArchiveViolations(plan.data, `production-task/by-plan/${workingType}`);
-        }
+        expect(successCodes, JSON.stringify(plan.data)).toContain(plan.status);
+        collectArchiveViolations(plan.data, `production-task/by-plan/${workingType}`);
 
         const onlineBoardProduction = await productionTasksAPI.getOnlineBoardProduction(
           request,
@@ -1649,18 +1616,14 @@ export const runProductionTasksAPINew = () => {
           accessToken,
         );
         expectNoServerError(onlineBoardProduction);
-        if (!clientErrorCodes.includes(onlineBoardProduction.status)) {
-          expect(successCodes, JSON.stringify(onlineBoardProduction.data)).toContain(onlineBoardProduction.status);
-          collectArchiveViolations(onlineBoardProduction.data, `online-board/production/list/${workingType}`);
-        }
+        expect(successCodes, JSON.stringify(onlineBoardProduction.data)).toContain(onlineBoardProduction.status);
+        collectArchiveViolations(onlineBoardProduction.data, `online-board/production/list/${workingType}`);
       }
 
       const detalDeficit = await productionTasksAPI.getDetalDeficit(request, detalDeficitDto({ pageSize: 50 }), accessToken);
       expectNoServerError(detalDeficit);
-      if (!clientErrorCodes.includes(detalDeficit.status)) {
-        expect(successCodes, JSON.stringify(detalDeficit.data)).toContain(detalDeficit.status);
-        collectArchiveViolations(detalDeficit.data, 'production-task/detal/deficit');
-      }
+      expect(successCodes, JSON.stringify(detalDeficit.data)).toContain(detalDeficit.status);
+      collectArchiveViolations(detalDeficit.data, 'production-task/detal/deficit');
 
       expect(
         archivedProductionEntities,
@@ -1709,10 +1672,8 @@ export const runProductionTasksAPINew = () => {
           accessToken,
         );
         expectNoServerError(plan);
-        if (!clientErrorCodes.includes(plan.status)) {
-          expect(successCodes).toContain(plan.status);
-          expectApiContract(plan, { shape: 'pagination', schema: paginationOf(productionTaskResponseSchema) });
-        }
+        expect(successCodes).toContain(plan.status);
+        expectApiContract(plan, { shape: 'pagination', schema: paginationOf(productionTaskResponseSchema) });
 
         const onlineBoard = await productionTasksAPI.getOnlineBoard(
           request,
@@ -1720,10 +1681,8 @@ export const runProductionTasksAPINew = () => {
           accessToken,
         );
         expectNoServerError(onlineBoard);
-        if (!clientErrorCodes.includes(onlineBoard.status)) {
-          expect(successCodes).toContain(onlineBoard.status);
-          expect(onlineBoard.data, JSON.stringify(onlineBoard.data)).toBeTruthy();
-        }
+        expect(successCodes).toContain(onlineBoard.status);
+        expect(onlineBoard.data, JSON.stringify(onlineBoard.data)).toBeTruthy();
 
         const onlineBoardProduction = await productionTasksAPI.getOnlineBoardProduction(
           request,
@@ -1731,18 +1690,14 @@ export const runProductionTasksAPINew = () => {
           accessToken,
         );
         expectNoServerError(onlineBoardProduction);
-        if (!clientErrorCodes.includes(onlineBoardProduction.status)) {
-          expect(successCodes).toContain(onlineBoardProduction.status);
-          expect(onlineBoardProduction.data, JSON.stringify(onlineBoardProduction.data)).toBeTruthy();
-        }
+        expect(successCodes).toContain(onlineBoardProduction.status);
+        expect(onlineBoardProduction.data, JSON.stringify(onlineBoardProduction.data)).toBeTruthy();
       }
 
       const detalDeficit = await productionTasksAPI.getDetalDeficit(request, detalDeficitDto(), accessToken);
       expectNoServerError(detalDeficit);
-      if (!clientErrorCodes.includes(detalDeficit.status)) {
-        expect(successCodes).toContain(detalDeficit.status);
-        expect(detalDeficit.data, JSON.stringify(detalDeficit.data)).toBeTruthy();
-      }
+      expect(successCodes).toContain(detalDeficit.status);
+      expect(detalDeficit.data, JSON.stringify(detalDeficit.data)).toBeTruthy();
     });
 
     test('синхронизирует счетчики создания ПЗ МО с металлообработкой и онлайн-табло МО по ПЗ сборки', async ({ request }) => {
@@ -1821,10 +1776,8 @@ export const runProductionTasksAPINew = () => {
           accessToken,
         );
         expectNoServerError(operations);
-        if (!clientErrorCodes.includes(operations.status)) {
-          expect(successCodes).toContain(operations.status);
-          expect(Array.isArray(operations.data), JSON.stringify(operations.data)).toBe(true);
-        }
+        expect(successCodes).toContain(operations.status);
+        expect(Array.isArray(operations.data), JSON.stringify(operations.data)).toBe(true);
       }
 
       expect(firstEntity && firstOperationTypeId, 'Production entity and operation type id were not prepared in production task data.').toBeTruthy();
@@ -1837,10 +1790,8 @@ export const runProductionTasksAPINew = () => {
         accessToken,
       );
       expectNoServerError(taskOperations);
-      if (!clientErrorCodes.includes(taskOperations.status)) {
-        expect(successCodes).toContain(taskOperations.status);
-        expect(taskOperations.data, JSON.stringify(taskOperations.data)).toBeTruthy();
-      }
+      expect(successCodes).toContain(taskOperations.status);
+      expect(taskOperations.data, JSON.stringify(taskOperations.data)).toBeTruthy();
     });
 
     test('проверяет связи ПЗ с производственной сущностью, если такая связь найдена', async ({ request }) => {
@@ -1853,9 +1804,8 @@ export const runProductionTasksAPINew = () => {
         accessToken,
       );
       expectNoServerError(shipment);
-      if (!clientErrorCodes.includes(shipment.status)) {
-        expectNumericContract(shipment);
-      }
+      expectStatusIn(shipment, successCodes);
+      expectNumericContract(shipment);
 
       const percent = await productionTasksAPI.getPercentByProductionTask(
         request,
@@ -1864,9 +1814,8 @@ export const runProductionTasksAPINew = () => {
         accessToken,
       );
       expectNoServerError(percent);
-      if (!clientErrorCodes.includes(percent.status)) {
-        expectNumericContract(percent, 0, 100);
-      }
+      expectStatusIn(percent, successCodes);
+      expectNumericContract(percent, 0, 100);
 
       const tasksByEntity = await productionTasksAPI.getProductionTaskByEntity(
         request,
@@ -1877,22 +1826,11 @@ export const runProductionTasksAPINew = () => {
         accessToken,
       );
       expectNoServerError(tasksByEntity);
-      if (!clientErrorCodes.includes(tasksByEntity.status)) {
-        expect(successCodes, JSON.stringify(tasksByEntity.data)).toContain(tasksByEntity.status);
-        expectRowsResponse(tasksByEntity.data);
-      }
+      expect(successCodes, JSON.stringify(tasksByEntity.data)).toContain(tasksByEntity.status);
+      expectRowsResponse(tasksByEntity.data);
 
-      const relativeDate = await productionTasksAPI.getRelativeDateForEntity(
-        request,
-        firstProductionEntity!.type,
-        firstProductionEntity!.id,
-        accessToken,
-      );
-      expectNoServerError(relativeDate);
-      if (!clientErrorCodes.includes(relativeDate.status)) {
-        expect(successCodes, JSON.stringify(relativeDate.data)).toContain(relativeDate.status);
-        expectRelativeDateContract(relativeDate.data);
-      }
+      expect(getRows<ApiRow>(tasksByEntity.data).some(row => Number(row.id) === firstTaskId),
+        'Выдача по сущности должна содержать связанное тестовое ПЗ').toBe(true);
 
       if (firstEntity) {
         const workload = await productionTasksAPI.getWorkloadByEntity(
@@ -1901,10 +1839,8 @@ export const runProductionTasksAPINew = () => {
           accessToken,
         );
         expectNoServerError(workload);
-        if (!clientErrorCodes.includes(workload.status)) {
-          expect(successCodes, JSON.stringify(workload.data)).toContain(workload.status);
-          expectArrayResponse(workload.data);
-        }
+        expect(successCodes, JSON.stringify(workload.data)).toContain(workload.status);
+        expectArrayResponse(workload.data);
       }
     });
 
@@ -1919,10 +1855,8 @@ export const runProductionTasksAPINew = () => {
           accessToken,
         );
         expectNoServerError(equipmentStartTime);
-        if (!clientErrorCodes.includes(equipmentStartTime.status)) {
-          expect(successCodes, JSON.stringify(equipmentStartTime.data)).toContain(equipmentStartTime.status);
-          expectNullableObjectContract(equipmentStartTime.data);
-        }
+        expect(successCodes, JSON.stringify(equipmentStartTime.data)).toContain(equipmentStartTime.status);
+        expectNullableObjectContract(equipmentStartTime.data);
       }
     });
 
@@ -1966,12 +1900,10 @@ export const runProductionTasksAPINew = () => {
           );
           expectNoServerError(taskOperations);
           let details: ApiRow[] = [];
-          if (!clientErrorCodes.includes(taskOperations.status)) {
-            expect(successCodes, JSON.stringify(taskOperations.data)).toContain(taskOperations.status);
-            details = Array.isArray(taskOperations.data?.allOperationPositions)
-              ? (taskOperations.data.allOperationPositions as ApiRow[])
-              : [];
-          }
+          expect(successCodes, JSON.stringify(taskOperations.data)).toContain(taskOperations.status);
+          details = Array.isArray(taskOperations.data?.allOperationPositions)
+            ? (taskOperations.data.allOperationPositions as ApiRow[])
+            : [];
           operationDetailsCache.set(cacheKey, details);
         }
 
@@ -1991,7 +1923,7 @@ export const runProductionTasksAPINew = () => {
             accessToken,
           );
           expectNoServerError(tasksByEquipment);
-          if (clientErrorCodes.includes(tasksByEquipment.status)) break;
+          expectStatusIn(tasksByEquipment, successCodes);
 
           expect(successCodes, JSON.stringify(tasksByEquipment.data)).toContain(tasksByEquipment.status);
           const positions = Array.isArray(tasksByEquipment.data?.positions)
@@ -2220,12 +2152,10 @@ export const runProductionTasksAPINew = () => {
           );
           expectNoServerError(taskOperations);
           let details: ApiRow[] = [];
-          if (!clientErrorCodes.includes(taskOperations.status)) {
-            expect(successCodes, JSON.stringify(taskOperations.data)).toContain(taskOperations.status);
-            details = Array.isArray(taskOperations.data?.allOperationPositions)
-              ? (taskOperations.data.allOperationPositions as ApiRow[])
-              : [];
-          }
+          expect(successCodes, JSON.stringify(taskOperations.data)).toContain(taskOperations.status);
+          details = Array.isArray(taskOperations.data?.allOperationPositions)
+            ? (taskOperations.data.allOperationPositions as ApiRow[])
+            : [];
           operationDetailsCache.set(cacheKey, details);
         }
 
@@ -2245,7 +2175,7 @@ export const runProductionTasksAPINew = () => {
             accessToken,
           );
           expectNoServerError(tasksByUser);
-          if (clientErrorCodes.includes(tasksByUser.status)) break;
+          expectStatusIn(tasksByUser, successCodes);
 
           expect(successCodes, JSON.stringify(tasksByUser.data)).toContain(tasksByUser.status);
           const positions = Array.isArray(tasksByUser.data?.positions)

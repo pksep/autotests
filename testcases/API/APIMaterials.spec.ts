@@ -438,12 +438,6 @@ export const runMaterialsAPINew = () => {
       );
       expectNoServerError(updateResponse);
 
-      if (clientErrorCodes.includes(updateResponse.status)) {
-        expect(successCodes, JSON.stringify(updateResponse.data)).not.toContain(updateResponse.status);
-        activeMaterialName = createdName;
-        return;
-      }
-
       expect(successCodes, JSON.stringify(updateResponse.data)).toContain(updateResponse.status);
 
       const updated = await findMaterialByName(request, updatedName, accessToken);
@@ -463,11 +457,9 @@ export const runMaterialsAPINew = () => {
 
       const byIdAfterUpdate = await materialsAPI.getMaterialById(request, createdMaterialId as number, true, accessToken);
       expectNoServerError(byIdAfterUpdate);
-      if (!clientErrorCodes.includes(byIdAfterUpdate.status)) {
-        expect(successCodes, JSON.stringify(byIdAfterUpdate.data)).toContain(byIdAfterUpdate.status);
-        expect(Number(byIdAfterUpdate.data?.id), JSON.stringify(byIdAfterUpdate.data)).toBe(createdMaterialId);
-        expect(byIdAfterUpdate.data?.name, JSON.stringify(byIdAfterUpdate.data)).toBe(updatedName);
-      }
+      expect(successCodes, JSON.stringify(byIdAfterUpdate.data)).toContain(byIdAfterUpdate.status);
+      expect(Number(byIdAfterUpdate.data?.id), JSON.stringify(byIdAfterUpdate.data)).toBe(createdMaterialId);
+      expect(byIdAfterUpdate.data?.name, JSON.stringify(byIdAfterUpdate.data)).toBe(updatedName);
 
       const noAuthUpdate = await materialsAPI.createAndUpdateMaterial(
         request,
@@ -477,10 +469,8 @@ export const runMaterialsAPINew = () => {
 
       const afterNoAuthUpdate = await materialsAPI.getMaterialById(request, createdMaterialId as number, true, accessToken);
       expectNoServerError(afterNoAuthUpdate);
-      if (!clientErrorCodes.includes(afterNoAuthUpdate.status)) {
-        expect(successCodes, JSON.stringify(afterNoAuthUpdate.data)).toContain(afterNoAuthUpdate.status);
-        expect(afterNoAuthUpdate.data?.attention, JSON.stringify(afterNoAuthUpdate.data)).toBe(true);
-      }
+      expect(successCodes, JSON.stringify(afterNoAuthUpdate.data)).toContain(afterNoAuthUpdate.status);
+      expect(afterNoAuthUpdate.data?.attention, JSON.stringify(afterNoAuthUpdate.data)).toBe(true);
 
       const oldNameSearch = await materialsAPI.getMaterialsPagination(
         request,
@@ -495,14 +485,12 @@ export const runMaterialsAPINew = () => {
 
       const aliasesAfterUpdate = await materialsAPI.getMaterialAliases(request, createdMaterialId as number, accessToken);
       expectNoServerError(aliasesAfterUpdate);
-      if (!clientErrorCodes.includes(aliasesAfterUpdate.status)) {
-        expect(successCodes).toContain(aliasesAfterUpdate.status);
-        expectArrayResponse(aliasesAfterUpdate.data);
-        expect(
-          getRows<MaterialLike>(aliasesAfterUpdate.data).some((alias) => String(alias.alias ?? '').includes('-UPD')),
-          JSON.stringify(aliasesAfterUpdate.data),
-        ).toBe(true);
-      }
+      expect(successCodes).toContain(aliasesAfterUpdate.status);
+      expectArrayResponse(aliasesAfterUpdate.data);
+      expect(
+        getRows<MaterialLike>(aliasesAfterUpdate.data).some((alias) => String(alias.alias ?? '').includes('-UPD')),
+        JSON.stringify(aliasesAfterUpdate.data),
+      ).toBe(true);
       activeMaterialName = updatedName;
     });
 
@@ -511,19 +499,15 @@ export const runMaterialsAPINew = () => {
 
       const typeById = await materialsAPI.getOneTypeMaterial(request, createdTypeId as number, accessToken);
       expectNoServerError(typeById);
-      if (!clientErrorCodes.includes(typeById.status)) {
-        expect(successCodes).toContain(typeById.status);
-        expect(Number(typeById.data?.id), JSON.stringify(typeById.data)).toBe(createdTypeId);
-        expectTypeMaterialShape(typeById.data);
-      }
+      expect(successCodes).toContain(typeById.status);
+      expect(Number(typeById.data?.id), JSON.stringify(typeById.data)).toBe(createdTypeId);
+      expectTypeMaterialShape(typeById.data);
 
       const subtypeById = await materialsAPI.getSubtypeMaterialById(request, createdSubtypeId as number, accessToken);
       expectNoServerError(subtypeById);
-      if (!clientErrorCodes.includes(subtypeById.status)) {
-        expect(successCodes).toContain(subtypeById.status);
-        expect(Number(subtypeById.data?.id), JSON.stringify(subtypeById.data)).toBe(createdSubtypeId);
-        expectSubtypeMaterialShape(subtypeById.data);
-      }
+      expect(successCodes).toContain(subtypeById.status);
+      expect(Number(subtypeById.data?.id), JSON.stringify(subtypeById.data)).toBe(createdSubtypeId);
+      expectSubtypeMaterialShape(subtypeById.data);
 
       const noAuthTypeUpdate = await materialsAPI.updateTypeMaterial(
         request,
@@ -533,10 +517,8 @@ export const runMaterialsAPINew = () => {
 
       const typeAfterNoAuth = await materialsAPI.getOneTypeMaterial(request, createdTypeId as number, accessToken);
       expectNoServerError(typeAfterNoAuth);
-      if (!clientErrorCodes.includes(typeAfterNoAuth.status)) {
-        expect(successCodes).toContain(typeAfterNoAuth.status);
-        expect(typeAfterNoAuth.data?.name, JSON.stringify(typeAfterNoAuth.data)).toBe(createdTypeName);
-      }
+      expect(successCodes).toContain(typeAfterNoAuth.status);
+      expect(typeAfterNoAuth.data?.name, JSON.stringify(typeAfterNoAuth.data)).toBe(createdTypeName);
 
       const noAuthSubtypeUpdate = await materialsAPI.updateSubtypeMaterial(
         request,
@@ -546,27 +528,21 @@ export const runMaterialsAPINew = () => {
 
       const subtypeAfterNoAuth = await materialsAPI.getSubtypeMaterialById(request, createdSubtypeId as number, accessToken);
       expectNoServerError(subtypeAfterNoAuth);
-      if (!clientErrorCodes.includes(subtypeAfterNoAuth.status)) {
-        expect(successCodes).toContain(subtypeAfterNoAuth.status);
-        expect(subtypeAfterNoAuth.data?.name, JSON.stringify(subtypeAfterNoAuth.data)).toBe(createdSubtypeName);
-      }
+      expect(successCodes).toContain(subtypeAfterNoAuth.status);
+      expect(subtypeAfterNoAuth.data?.name, JSON.stringify(subtypeAfterNoAuth.data)).toBe(createdSubtypeName);
 
       const includeResponse = await materialsAPI.getIncludeForMaterial(request, {
         id: createdMaterialId,
         includes: ['documents', 'companies'],
       }, accessToken);
       expectNoServerError(includeResponse);
-      if (!clientErrorCodes.includes(includeResponse.status)) {
-        expect(successCodes).toContain(includeResponse.status);
-        expect(includeResponse.data?.id, JSON.stringify(includeResponse.data)).toBe(createdMaterialId);
-      }
+      expect(successCodes).toContain(includeResponse.status);
+      expect(includeResponse.data?.id, JSON.stringify(includeResponse.data)).toBe(createdMaterialId);
 
       const aliases = await materialsAPI.getMaterialAliases(request, createdMaterialId as number, accessToken);
       expectNoServerError(aliases);
-      if (!clientErrorCodes.includes(aliases.status)) {
-        expect(successCodes).toContain(aliases.status);
-        expectArrayResponse(aliases.data);
-      }
+      expect(successCodes).toContain(aliases.status);
+      expectArrayResponse(aliases.data);
 
       const shipments = await materialsAPI.getMaterialShipmentsAndOrders(request, createdMaterialId as number, accessToken);
       expectNoServerError(shipments);
@@ -598,21 +574,17 @@ export const runMaterialsAPINew = () => {
 
       const archiveSearch = await materialsAPI.getArchivedMaterials(request, { searchString: activeMaterialName }, accessToken);
       expectNoServerError(archiveSearch);
-      if (!clientErrorCodes.includes(archiveSearch.status)) {
-        expect(successCodes).toContain(archiveSearch.status);
-        expect(
-          getRows<MaterialLike>(archiveSearch.data).some((row) => row.id === materialId),
-          JSON.stringify(archiveSearch.data),
-        ).toBe(true);
-      }
+      expect(successCodes).toContain(archiveSearch.status);
+      expect(
+        getRows<MaterialLike>(archiveSearch.data).some((row) => row.id === materialId),
+        JSON.stringify(archiveSearch.data),
+      ).toBe(true);
 
       const archivedById = await materialsAPI.getMaterialById(request, materialId, true, accessToken);
       expectNoServerError(archivedById);
-      if (!clientErrorCodes.includes(archivedById.status)) {
-        expect(successCodes, JSON.stringify(archivedById.data)).toContain(archivedById.status);
-        expect(Number(archivedById.data?.id), JSON.stringify(archivedById.data)).toBe(materialId);
-        expect(archivedById.data?.ban, JSON.stringify(archivedById.data)).toBe(true);
-      }
+      expect(successCodes, JSON.stringify(archivedById.data)).toContain(archivedById.status);
+      expect(Number(archivedById.data?.id), JSON.stringify(archivedById.data)).toBe(materialId);
+      expect(archivedById.data?.ban, JSON.stringify(archivedById.data)).toBe(true);
 
       const secondArchiveResponse = await materialsAPI.banMaterial(request, materialId, accessToken);
       expectNoServerError(secondArchiveResponse);
@@ -752,16 +724,14 @@ export const runMaterialsAPINew = () => {
         accessToken,
       );
       expectNoServerError(farPage);
-      if (!clientErrorCodes.includes(farPage.status)) {
-        expect(successCodes).toContain(farPage.status);
-        expectPaginationContract(farPage.data, 5);
-      }
+      expect(successCodes).toContain(farPage.status);
+      expectPaginationContract(farPage.data, 5);
     });
 
     test('пагинация типов и подтипов материалов не отвечает 5xx на базовые фильтры', async ({ request }) => {
       const typePagination = await materialsAPI.getTypeMaterialsPagination(request, materialPaginationDto(), accessToken);
       expectNoServerError(typePagination);
-      if (!clientErrorCodes.includes(typePagination.status)) {
+      {
         expect(successCodes).toContain(typePagination.status);
         expectApiContract(typePagination, { shape: 'pagination', schema: paginationOf(typeMaterialResponseSchema) });
         const typeRow = getRows(typePagination.data)[0];
@@ -770,7 +740,7 @@ export const runMaterialsAPINew = () => {
 
       const subtypePagination = await materialsAPI.getSubtypeMaterialsPagination(request, materialPaginationDto(), accessToken);
       expectNoServerError(subtypePagination);
-      if (!clientErrorCodes.includes(subtypePagination.status)) {
+      {
         expect(successCodes).toContain(subtypePagination.status);
         expectApiContract(subtypePagination, { shape: 'pagination', schema: paginationOf(subtypeMaterialResponseSchema) });
         const subtypeRow = getRows(subtypePagination.data)[0];
@@ -792,10 +762,8 @@ export const runMaterialsAPINew = () => {
         accessToken,
       );
       expectNoServerError(deficits);
-      if (!clientErrorCodes.includes(deficits.status)) {
-        expect(successCodes).toContain(deficits.status);
-        expectPaginationContract(deficits.data);
-      }
+      expect(successCodes).toContain(deficits.status);
+      expectPaginationContract(deficits.data);
 
       const materialTypes = await materialsAPI.actualMaterialLists(request, accessToken);
       expect(materialTypes.status).toBe(200);

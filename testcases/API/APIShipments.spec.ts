@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import { ProductsAPI } from '../../pages/API/APIProducts';
 import { ShipmentsAPI } from '../../pages/API/APIShipments';
 import { CompaniesAPI } from '../../pages/API/APICompanies';
+import { DetailsAPI } from '../../pages/API/APIDetails';
 import { API_CONST } from '../../lib/Constants/APIConstants';
 import logger from '../../lib/utils/logger';
 import {
@@ -27,10 +28,8 @@ import {
   expectArchivedOnlyInArchiveSelection,
   expectNonNegativeQuantities,
   expectRepeatOperationRejectedOrIdempotent,
-  expectRowsLinkedToEntity,
 } from '../../lib/helpers/APIDataInvariants';
 import {
-  arrayOf,
   paginationOf,
   shipmentResponseSchema,
 } from '../../lib/helpers/APIContractSchemas';
@@ -40,6 +39,7 @@ type ApiRow = Record<string, any>;
 const productsAPI = new ProductsAPI(null as any);
 const shipmentsAPI = new ShipmentsAPI(null as any);
 const companiesAPI = new CompaniesAPI(null as any);
+const detailsAPI = new DetailsAPI(null);
 const shipmentManagerId = Number(API_CONST.API_CREATOR_USER_ID_66);
 
 const getQueueData = (data: any): any => {
@@ -430,13 +430,11 @@ export const runShipmentsAPINew = () => {
     test('возвращает основные пагинации отгрузок без серверных ошибок', async ({ request }) => {
       const main = await shipmentsAPI.getAllShipments(request, shipmentsPaginationDto(), accessToken);
       expectNoServerError(main);
-      if (!clientErrorCodes.includes(main.status)) {
-        expect(successCodes).toContain(main.status);
-        expectApiContract(main, { shape: 'pagination', schema: paginationOf(shipmentResponseSchema) });
-        expect(getCount(main.data), JSON.stringify(main.data)).toBeGreaterThanOrEqual(0);
-        expectRowsResponse(main.data);
-        firstShipment = getRows(main.data).find((row) => row.id);
-      }
+      expect(successCodes).toContain(main.status);
+      expectApiContract(main, { shape: 'pagination', schema: paginationOf(shipmentResponseSchema) });
+      expect(getCount(main.data), JSON.stringify(main.data)).toBeGreaterThanOrEqual(0);
+      expectRowsResponse(main.data);
+      firstShipment = getRows(main.data).find((row) => row.id);
 
       const list = await shipmentsAPI.getShipmentsListPagination(
         request,
@@ -449,9 +447,7 @@ export const runShipmentsAPINew = () => {
 
       const checks = await shipmentsAPI.getShCheckPagination(request, shCheckPaginationDto(), accessToken);
       expectNoServerError(checks);
-      if (!clientErrorCodes.includes(checks.status)) {
-        expect(successCodes).toContain(checks.status);
-      }
+      expect(successCodes).toContain(checks.status);
     });
 
     test('возвращает служебные списки и атрибуты без серверных ошибок', async ({ request }) => {
@@ -555,10 +551,8 @@ export const runShipmentsAPINew = () => {
       try {
         const byId = await shipmentsAPI.getShipmentById(request, shipmentId, accessToken);
         expectNoServerError(byId);
-        if (!clientErrorCodes.includes(byId.status)) {
-          expect(successCodes).toContain(byId.status);
-          expect(Number(byId.data?.id), JSON.stringify(byId.data)).toBe(shipmentId);
-        }
+        expect(successCodes).toContain(byId.status);
+        expect(Number(byId.data?.id), JSON.stringify(byId.data)).toBe(shipmentId);
 
         const light = await shipmentsAPI.getShipmentLightById(request, shipmentId, accessToken);
         expectNoServerError(light);
@@ -577,6 +571,65 @@ export const runShipmentsAPINew = () => {
     });
 
 
+    test('актуализация отражает изменённую спецификацию изделия в составе отгрузки без дублей', async ({ request }) => {
+      test.setTimeout(120000);
+      const suffix = uniqueApiSuffix('shipment-spec');
+      const fixture = await createIsolatedShipment(request, suffix, accessToken);
+      let detailId: number | undefined;
+      try {
+        const before = await shipmentsAPI.getShipmentItems(request, fixture.shipmentId, accessToken);
+        expect(before.status).toBe(200);
+        expect(before.data.detals).toEqual([]);
+        const detail = await detailsAPI.createDetail(request, {
+          name: `API Shipment Detail ${suffix}`, designation: `API-SHIP-D-${suffix}`,
+          description: 'Shipment specification recalculation fixture', responsible: '0',
+          techProcessID: null, characteristic: [{ name: 'Масса', ez: 'кг', znach: 0 }],
+          parametrs: { preTime: { ez: 'ч', znach: 0 }, helperTime: { ez: 'ч', znach: 0 }, mainTime: { ez: 'ч', znach: 0 } },
+          attention: false, discontinued: false, materialList: [], fileBase: [],
+          workpiece_characterization: { mass: 0, trash: 0 }, mat_zag: null, mat_zag_zam: null,
+        }, API_CONST.API_TEST_TABEL, accessToken);
+        detailId = Number(getQueueData(detail.data)?.id);
+        expectStatusIn(detail, successCodes);
+        expect(detailId).toBeGreaterThan(0);
+        const update = await productsAPI.updateProduct(request, productPayload(suffix, {
+          id: fixture.product.id,
+          listDetal: [{ id: detailId, name: detail.data.name, designation: detail.data.designation, quantity: 3, measureId: 1, discontinued: false }],
+        }), accessToken);
+        expectStatusIn(update, successCodes);
+        const product = await productsAPI.getProductById(request, fixture.product.id, accessToken);
+        expectStatusIn(product, [201]);
+        expect(product.data.listDetal.map((row: ApiRow) => Number(row.id))).toEqual([detailId]);
+        expect(Number(product.data.listDetal[0].quantity)).toBe(3);
+
+        const recalculate = await shipmentsAPI.actualAllShipments(request, accessToken);
+        expect(recalculate.status).toBe(200);
+        expect(recalculate.data).toEqual({ raw: 'Пересчет прошел успешно' });
+        const composed = await eventually(async () => {
+          const result = await shipmentsAPI.getShipmentItems(request, fixture.shipmentId, accessToken);
+          expectStatusIn(result, [200]);
+          expectArrayResponse(result.data.detals);
+          return result.data;
+        }, data => data.detals.length === 1 && Number(data.detals[0].id) === detailId,
+        { attempts: 30, intervalMs: 500 });
+        expect(composed, 'Состав отгрузки должен измениться с пустого на одну созданную деталь').toBeTruthy();
+        expect(Number(composed!.id)).toBe(fixture.shipmentId);
+        expect(Number(composed!.productId)).toBe(fixture.product.id);
+        expect(Number(composed!.kol)).toBe(1);
+        expect(Number(composed!.shipped)).toBe(0);
+
+        const repeat = await shipmentsAPI.actualAllShipments(request, accessToken);
+        expectStatusIn(repeat, [200]);
+        const afterRepeat = await shipmentsAPI.getShipmentItems(request, fixture.shipmentId, accessToken);
+        expectStatusIn(afterRepeat, [200]);
+        expect(afterRepeat.data.detals.map((row: ApiRow) => Number(row.id))).toEqual([detailId]);
+      } finally {
+        try { await archiveIsolatedShipment(request, fixture, accessToken); }
+        finally {
+          if (detailId) expectStatusIn(await detailsAPI.deleteDetail(request, String(detailId), API_CONST.API_TEST_TABEL, accessToken), successCodes);
+        }
+      }
+    });
+
     test('фильтры, сортировка и выбор атрибутов пагинаций работают без серверных ошибок', async ({ request }) => {
       const dateRange = {
         start: '1970-01-01T00:00:00.000Z',
@@ -586,17 +639,15 @@ export const runShipmentsAPINew = () => {
       const filters = [
         shipmentsPaginationDto({ status: ['Заказано'], dateRange }),
         shipmentsPaginationDto({ attributes: ['id', 'number_order', 'status'], dateRange }),
-        shipmentsPaginationDto({ sort: [{ sortField: 'date_shipments', sortDesc: false }], dateRange }),
+        shipmentsPaginationDto({ sort: [{ sortField: 'calculatedCreateTime', sortDesc: false }], dateRange }),
       ];
 
       for (const dto of filters) {
         const response = await shipmentsAPI.getAllShipments(request, dto, accessToken);
         expectNoServerError(response);
-        if (!clientErrorCodes.includes(response.status)) {
-          expect(successCodes).toContain(response.status);
-          expectApiContract(response, { shape: 'pagination', schema: paginationOf(shipmentResponseSchema) });
-          expect(getCount(response.data), JSON.stringify(response.data)).toBeGreaterThanOrEqual(0);
-        }
+        expect(successCodes).toContain(response.status);
+        expectApiContract(response, { shape: 'pagination', schema: paginationOf(shipmentResponseSchema) });
+        expect(getCount(response.data), JSON.stringify(response.data)).toBeGreaterThanOrEqual(0);
       }
 
       const list = await shipmentsAPI.getShipmentsListPagination(
@@ -620,11 +671,9 @@ export const runShipmentsAPINew = () => {
         accessToken,
       );
       expectNoServerError(main);
-      if (!clientErrorCodes.includes(main.status)) {
-        expect(successCodes).toContain(main.status);
-        expectPaginationContract(main.data, 1);
-        expectApiContract(main, { shape: 'pagination', schema: paginationOf(shipmentResponseSchema) });
-      }
+      expect(successCodes).toContain(main.status);
+      expectPaginationContract(main.data, 1);
+      expectApiContract(main, { shape: 'pagination', schema: paginationOf(shipmentResponseSchema) });
 
       const list = await shipmentsAPI.getShipmentsListPagination(
         request,
@@ -921,7 +970,9 @@ export const runShipmentsAPINew = () => {
       );
       expectNoServerError(activePagination);
       expectNoServerError(archivedPagination);
-      if (!clientErrorCodes.includes(activePagination.status) && !clientErrorCodes.includes(archivedPagination.status)) {
+      expectStatusIn(activePagination, successCodes);
+      expectStatusIn(archivedPagination, successCodes);
+      {
         expect(successCodes, JSON.stringify(activePagination.data)).toContain(activePagination.status);
         expect(successCodes, JSON.stringify(archivedPagination.data)).toContain(archivedPagination.status);
         expectArchivedOnlyInArchiveSelection(

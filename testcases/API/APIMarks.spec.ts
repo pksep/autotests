@@ -3,12 +3,12 @@ import { MarksAPI } from '../../pages/API/APIMarks';
 import { OperationAPI } from '../../pages/API/APIOperation';
 import { API_CONST } from '../../lib/Constants/APIConstants';
 import {
-  clientErrorCodes,
   expectNoServerError,
   expectClientError,
   expectPaginationContract,
   getRows,
   successCodes,
+  expectStatusIn,
 } from '../../lib/helpers/APIAssertions';
 import { getAuthToken, uniqueApiSuffix } from '../../lib/helpers/APITestUtils';
 import logger from '../../lib/utils/logger';
@@ -127,10 +127,8 @@ export const runMarksAPINew = () => {
     test('читает результаты выполненных работ', async ({ request }) => {
       const resultWorks = await marksAPI.getResultWorks(request, resultWorksDto(), accessToken);
       expectNoServerError(resultWorks);
-      if (!clientErrorCodes.includes(resultWorks.status)) {
-        expect(successCodes, JSON.stringify(resultWorks.data)).toContain(resultWorks.status);
-        expectResultWorksContract(resultWorks.data);
-      }
+      expect(successCodes, JSON.stringify(resultWorks.data)).toContain(resultWorks.status);
+      expectResultWorksContract(resultWorks.data);
     });
 
     test('resultworks поддерживает фильтры, пустую выдачу и граничные page/dateRange', async ({ request }) => {
@@ -153,10 +151,8 @@ export const runMarksAPINew = () => {
       for (const dto of cases) {
         const response = await marksAPI.getResultWorks(request, dto, accessToken);
         expectNoServerError(response);
-        if (!clientErrorCodes.includes(response.status)) {
-          expect(successCodes, JSON.stringify(response.data)).toContain(response.status);
-          expectResultWorksContract(response.data);
-        }
+        expect(successCodes, JSON.stringify(response.data)).toContain(response.status);
+        expectResultWorksContract(response.data);
       }
 
       const operationTypes = await operationAPI.getTypeOperations(request, true, accessToken);
@@ -169,9 +165,8 @@ export const runMarksAPINew = () => {
           accessToken,
         );
         expectNoServerError(byType);
-        if (!clientErrorCodes.includes(byType.status)) {
-          expectResultWorksContract(byType.data);
-        }
+        expectStatusIn(byType, successCodes);
+        expectResultWorksContract(byType.data);
       }
     });
 

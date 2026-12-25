@@ -4,6 +4,7 @@
  */
 
 import { runAuthAPINew } from './testcases/API/APIAuth.spec';
+import { runAuthorizationAPI } from './testcases/API/APIAuthorization.spec';
 import { runAssembleAPINew } from './testcases/API/APIAssemble.spec';
 import { runActionsAPINew } from './testcases/API/APIActions.spec';
 import { runActionsChainAPINew } from './testcases/API/APIActionsChain.spec';
@@ -37,6 +38,7 @@ import { runOperationAPINew } from './testcases/API/APIOperation.spec';
 import { runRolesAPINew } from './testcases/API/APIRoles.spec';
 import { runSettingsAPINew } from './testcases/API/APISettings.spec';
 import { runShipmentsAPINew } from './testcases/API/APIShipments.spec';
+import { runShipmentParentAttributionAPI } from './testcases/API/APIShipmentParentAttribution.spec';
 import { runSolidworksAPINew } from './testcases/API/APISolidworks.spec';
 import { runSpecificationAPINew } from './testcases/API/APISpecification.spec';
 import { runStockOrderAPINew } from './testcases/API/APIStockOrder.spec';
@@ -199,6 +201,11 @@ const apiSuitesByModule = {
           'Тестирует эндпоинты API пользователей: списки, пагинацию, получение по id, уникальность табеля, архив, роли и безопасную обработку ошибочных мутаций.'
       }
     ]
+  },
+
+  authorization_api: {
+    description: 'Сохранение разрешений тестовой роли, конфликты версий и отказ без авторизации.',
+    tests: [{ test: runAuthorizationAPI, description: 'Проверяет точные наборы прав, конкурирующие изменения, атомарность и отказ без авторизации.' }],
   },
 
   roles_api: {
@@ -439,6 +446,10 @@ const apiSuitesByModule = {
         test: runShipmentsAPINew,
         description:
           'Тестирует эндпоинты API задач на отгрузку: основные пагинации, отметки отгрузки, чтение по id, комплектацию, документы, include-модели, связи с изделием и безопасную обработку ошибочных запросов.'
+      },
+      {
+        test: runShipmentParentAttributionAPI,
+        description: 'ERP-950: изолированные заказы общей детали, принадлежность родителю, дефицит и дерево.'
       }
     ]
   },
@@ -750,6 +761,7 @@ const allApiSuiteKeys = Object.keys(apiSuitesByModule).filter((key) => key !== '
 
 const apiFunctionalSuiteKeys = [
   'percentages_api',
+  'authorization_api',
   'assemble_api',
   'cbed_api',
   'comments_api',
@@ -783,6 +795,7 @@ const apiFunctionalSuiteKeys = [
 
 const apiContractSuiteKeys = [
   'percentages_api',
+  'authorization_api',
   'actions_api',
   'actions_chain_api',
   'assemble_api',
@@ -824,6 +837,7 @@ const apiContractSuiteKeys = [
 
 const apiNegativeSuiteKeys = [
   'percentages_api',
+  'authorization_api',
   'actions_chain_api',
   'assemble_api',
   'cbed_api',

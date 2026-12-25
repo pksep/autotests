@@ -3,14 +3,13 @@ import { BuyerAPI } from '../../pages/API/APIBuyer';
 import { API_CONST } from '../../lib/Constants/APIConstants';
 import logger from '../../lib/utils/logger';
 import {
-  clientErrorCodes,
   expectClientError,
   expectNoServerError,
   expectPaginationContract,
   getCount,
   getRows,
   successCodes,
-  expectRowsResponse,
+  expectStatusIn,
 } from '../../lib/helpers/APIAssertions';
 import { eventually, getAuthToken, uniqueApiSuffix } from '../../lib/helpers/APITestUtils';
 import { expectRepeatOperationRejectedOrIdempotent } from '../../lib/helpers/APIDataInvariants';
@@ -110,7 +109,7 @@ export const runBuyerAPINew = () => {
       expectNoServerError(existingBefore);
 
       const create = await buyerAPI.createBuyer(request, buyerPayload(suffix), accessToken);
-      test.skip(clientErrorCodes.includes(create.status), `POST /api/buyer is not available on this environment: ${create.status}`);
+      expectStatusIn(create, successCodes);
       expect(successCodes, JSON.stringify(create.data)).toContain(create.status);
       expectNoServerError(create);
 
@@ -124,7 +123,7 @@ export const runBuyerAPINew = () => {
       expect(created?.ban, JSON.stringify(created)).not.toBe(true);
     });
 
-    test('читает покупателя по id, light-списку и include', async ({ request }) => {
+    test('читает созданного покупателя по id и include', async ({ request }) => {
       test.skip(!buyerId, 'Покупатель не создан на этом окружении');
       expect(buyerId).toBeTruthy();
 
@@ -133,19 +132,10 @@ export const runBuyerAPINew = () => {
       expectBuyerShape(byId.data);
       expect(byId.data.name).toBe(buyerName);
 
-      const light = await buyerAPI.getBuyers(request, true, accessToken);
-      expectNoServerError(light);
-      if (!clientErrorCodes.includes(light.status)) {
-        expect(successCodes).toContain(light.status);
-        expectRowsResponse(light.data);
-      }
-
       const include = await buyerAPI.getInclude(request, buyerId as number, { includes: ['documents'] }, accessToken);
       expectNoServerError(include);
-      if (!clientErrorCodes.includes(include.status)) {
-        expect(successCodes).toContain(include.status);
-        expect(Number(include.data?.id), JSON.stringify(include.data)).toBe(buyerId);
-      }
+      expect(successCodes).toContain(include.status);
+      expect(Number(include.data?.id), JSON.stringify(include.data)).toBe(buyerId);
     });
 
     test('обновляет покупателя и проверяет поиск по новому имени', async ({ request }) => {
@@ -204,11 +194,9 @@ export const runBuyerAPINew = () => {
 
       const archivedById = await buyerAPI.getById(request, currentBuyerId, accessToken);
       expectNoServerError(archivedById);
-      if (!clientErrorCodes.includes(archivedById.status)) {
-        expect(successCodes, JSON.stringify(archivedById.data)).toContain(archivedById.status);
-        expect(Number(archivedById.data?.id), JSON.stringify(archivedById.data)).toBe(currentBuyerId);
-        expect(archivedById.data?.ban, JSON.stringify(archivedById.data)).toBe(true);
-      }
+      expect(successCodes, JSON.stringify(archivedById.data)).toContain(archivedById.status);
+      expect(Number(archivedById.data?.id), JSON.stringify(archivedById.data)).toBe(currentBuyerId);
+      expect(archivedById.data?.ban, JSON.stringify(archivedById.data)).toBe(true);
 
       const secondArchive = await buyerAPI.banBuyer(request, currentBuyerId, accessToken);
       expectNoServerError(secondArchive);
@@ -247,11 +235,9 @@ export const runBuyerAPINew = () => {
     test('возвращает страницу покупателей со стабильной структурой', async ({ request }) => {
       const response = await buyerAPI.getBuyersPagination(request, buyerPaginationDto(), accessToken);
       expectNoServerError(response);
-      if (!clientErrorCodes.includes(response.status)) {
-        expect(successCodes).toContain(response.status);
-        expect(getCount(response.data), JSON.stringify(response.data)).toBeGreaterThanOrEqual(0);
-        expectPaginationContract(response.data);
-      }
+      expect(successCodes).toContain(response.status);
+      expect(getCount(response.data), JSON.stringify(response.data)).toBeGreaterThanOrEqual(0);
+      expectPaginationContract(response.data);
     });
 
     test('обрабатывает пустой поиск и защитные строки без 5xx', async ({ request }) => {
@@ -268,12 +254,12 @@ export const runBuyerAPINew = () => {
       }
     });
 
-    test('light-список и архивная выдача не отвечают 5xx', async ({ request }) => {
-      const light = await buyerAPI.getBuyers(request, true, accessToken);
-      expectNoServerError(light);
-
+    test('архивная выдача несуществующего покупателя пуста', async ({ request }) => {
       const archive = await buyerAPI.getBuyersArchive(request, { searchString: 'api-buyer-no-match-999999999' }, accessToken);
-      expectNoServerError(archive);
+      expectStatusIn(archive, successCodes);
+      expectPaginationContract(archive.data);
+      expect(getCount(archive.data)).toBe(0);
+      expect(getRows(archive.data)).toEqual([]);
     });
 
     test('невалидные мутации и no-auth не проходят успешно', async ({ request }) => {

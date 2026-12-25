@@ -54,7 +54,7 @@ export class DocumentsAPI extends APIPageObject {
   async getDocumentsByParams(request: APIRequestContext, data: Record<string, unknown>, accessToken?: string) {
     logger.info(`Getting documents by params`);
 
-    return this.apiRequest(request, 'POST', ENV.API_BASE_URL + 'api/documents/param', {
+    return this.apiRequest(request, 'POST', ENV.API_BASE_URL + 'api/documents/param?pageSize=250', {
       data,
       accessToken,
     });
@@ -104,9 +104,11 @@ export class DocumentsAPI extends APIPageObject {
   }
 
   async archiveDocument(request: APIRequestContext, id: number, unpin = false, accessToken?: string) {
-    logger.info(`Archiving document with id: ${id}, unpin: ${unpin}`);
+    return this.setDocumentArchived(request, id, true, unpin, accessToken);
+  }
 
-    return this.apiRequest(request, 'DELETE', ENV.API_BASE_URL + `api/documents/${id}/${unpin}`, {
+  async setDocumentArchived(request: APIRequestContext, id: number, archived: boolean, unpin: boolean, accessToken?: string) {
+    return this.apiRequest(request, 'DELETE', ENV.API_BASE_URL + `api/documents/${id}/${unpin}?archived=${archived}`, {
       accessToken,
       headers: {
         'user-id': '1',

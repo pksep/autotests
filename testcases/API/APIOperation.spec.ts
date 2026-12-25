@@ -4,7 +4,13 @@ import { DetailsAPI } from '../../pages/API/APIDetails';
 import { TechProcessAPI } from '../../pages/API/APITechProcess';
 import { API_CONST } from '../../lib/Constants/APIConstants';
 import logger from '../../lib/utils/logger';
-import { clientErrorCodes, expectNoServerError, expectClientError, getRows, successCodes } from '../../lib/helpers/APIAssertions';
+import {
+  expectNoServerError,
+  expectClientError,
+  getRows,
+  successCodes,
+  expectStatusIn,
+} from '../../lib/helpers/APIAssertions';
 import { eventually, getAuthToken, uniqueApiSuffix } from '../../lib/helpers/APITestUtils';
 
 type ApiRow = Record<string, any>;
@@ -172,9 +178,8 @@ export const runOperationAPINew = () => {
 
       const uniqueBefore = await operationAPI.checkNameUnique(request, { name: typeOperationName }, accessToken);
       expectNoServerError(uniqueBefore);
-      if (!clientErrorCodes.includes(uniqueBefore.status)) {
-        expect(Number(uniqueBefore.data), JSON.stringify(uniqueBefore.data)).toBe(0);
-      }
+      expectStatusIn(uniqueBefore, successCodes);
+      expect(Number(uniqueBefore.data), JSON.stringify(uniqueBefore.data)).toBe(0);
 
       const create = await operationAPI.createTypeOperation(
         request,
@@ -192,10 +197,8 @@ export const runOperationAPINew = () => {
         accessToken,
       );
       expectNoServerError(byId);
-      if (!clientErrorCodes.includes(byId.status)) {
-        expect(successCodes).toContain(byId.status);
-        expect(byId.data.id, JSON.stringify(byId.data)).toBe(typeOperationId);
-      }
+      expect(successCodes).toContain(byId.status);
+      expect(byId.data.id, JSON.stringify(byId.data)).toBe(typeOperationId);
 
       const createdInList = await findTypeOperationByName(request, typeOperationName, accessToken);
       expect(createdInList, `Type operation ${typeOperationName} was not found in active list after create`).toBeTruthy();
@@ -204,9 +207,8 @@ export const runOperationAPINew = () => {
 
       const uniqueAfterCreate = await operationAPI.checkNameUnique(request, { name: typeOperationName }, accessToken);
       expectNoServerError(uniqueAfterCreate);
-      if (!clientErrorCodes.includes(uniqueAfterCreate.status)) {
-        expect(Number(uniqueAfterCreate.data), JSON.stringify(uniqueAfterCreate.data)).toBeGreaterThanOrEqual(1);
-      }
+      expectStatusIn(uniqueAfterCreate, successCodes);
+      expect(Number(uniqueAfterCreate.data), JSON.stringify(uniqueAfterCreate.data)).toBeGreaterThanOrEqual(1);
     });
 
     test('обновляет тип операции и проверяет новые поля в чтении', async ({ request }) => {
@@ -265,10 +267,8 @@ export const runOperationAPINew = () => {
         accessToken,
       );
       expectNoServerError(byId);
-      if (!clientErrorCodes.includes(byId.status)) {
-        expect(successCodes, JSON.stringify(byId.data)).toContain(byId.status);
-        expect(byId.data?.ban, JSON.stringify(byId.data)).toBe(true);
-      }
+      expect(successCodes, JSON.stringify(byId.data)).toContain(byId.status);
+      expect(byId.data?.ban, JSON.stringify(byId.data)).toBe(true);
 
       typeOperationId = undefined;
     });
@@ -344,34 +344,26 @@ export const runOperationAPINew = () => {
     test('возвращает справочники типов операций и операции без 5xx', async ({ request }) => {
       const lightTypes = await operationAPI.getTypeOperations(request, true, accessToken);
       expectNoServerError(lightTypes);
-      if (!clientErrorCodes.includes(lightTypes.status)) {
-        expect(successCodes).toContain(lightTypes.status);
-        expect(Array.isArray(lightTypes.data), JSON.stringify(lightTypes.data)).toBe(true);
-      }
+      expect(successCodes).toContain(lightTypes.status);
+      expect(Array.isArray(lightTypes.data), JSON.stringify(lightTypes.data)).toBe(true);
 
       const fullTypes = await operationAPI.getTypeOperations(request, false, accessToken);
       expectNoServerError(fullTypes);
-      if (!clientErrorCodes.includes(fullTypes.status)) {
-        expect(successCodes).toContain(fullTypes.status);
-        expect(Array.isArray(fullTypes.data), JSON.stringify(fullTypes.data)).toBe(true);
-      }
+      expect(successCodes).toContain(fullTypes.status);
+      expect(Array.isArray(fullTypes.data), JSON.stringify(fullTypes.data)).toBe(true);
 
       const staticTypes = await operationAPI.getTypeOperationStatic(request, 'metal', accessToken);
       expectNoServerError(staticTypes);
-      if (!clientErrorCodes.includes(staticTypes.status)) {
-        expect(successCodes).toContain(staticTypes.status);
-        expect(Array.isArray(staticTypes.data), JSON.stringify(staticTypes.data)).toBe(true);
-      }
+      expect(successCodes).toContain(staticTypes.status);
+      expect(Array.isArray(staticTypes.data), JSON.stringify(staticTypes.data)).toBe(true);
 
     });
 
     test('читает существующую операцию из списка, если она есть', async ({ request }) => {
       const byId = await operationAPI.getOperationById(request, fixtureOperationId as number, accessToken);
       expectNoServerError(byId);
-      if (!clientErrorCodes.includes(byId.status)) {
-        expect(successCodes).toContain(byId.status);
-        expect(byId.data.id, JSON.stringify(byId.data)).toBe(fixtureOperationId);
-      }
+      expect(successCodes).toContain(byId.status);
+      expect(byId.data.id, JSON.stringify(byId.data)).toBe(fixtureOperationId);
     });
 
     test('невалидные payload и id не приводят к 5xx', async ({ request }) => {

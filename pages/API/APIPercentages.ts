@@ -14,9 +14,9 @@ export class PercentagesAPI extends APIPageObject {
     });
   }
 
-  productionPage(request: APIRequestContext, type: PercentageEntityType, page: number, token: string) {
+  productionPage(request: APIRequestContext, type: PercentageEntityType, page: number, token: string, searchString = '') {
     const common = {
-      page, searchString: '', isBan: false, responsibleUserId: null,
+      page, searchString, isBan: false, responsibleUserId: null,
       byParents: { productIds: [], cbedIds: [], detalIds: [] },
       byOrder: { orderId: null, customer: null }, sort: [],
     };
@@ -61,7 +61,7 @@ export class PercentagesAPI extends APIPageObject {
   }
 
   children(request: APIRequestContext, type: PercentageEntityType, id: number, token: string,
-    context: { productionTaskId?: number; requiredQuantity?: number } = {}) {
+    context: { productionTaskId?: number; requiredQuantity?: number; includeProductionCompletion?: boolean } = {}) {
     return this.read(request, 'specification/first-level-children', token, { itemId: id, itemType: type, ...context });
   }
 

@@ -15,6 +15,7 @@ import {
   serverErrorCodes,
   successCodes,
   expectRowsResponse,
+  expectStatusIn,
 } from '../../lib/helpers/APIAssertions';
 import { eventually, getAuthToken, uniqueApiSuffix } from '../../lib/helpers/APITestUtils';
 import { expectRepeatOperationRejectedOrIdempotent } from '../../lib/helpers/APIDataInvariants';
@@ -176,11 +177,10 @@ export const runEquipmentAPINew = () => {
       typeName = `API Equipment Type ${suffix}`;
       subtypeName = `API Equipment Subtype ${suffix}`;
 
-      const uniqueType = await equipmentAPI.checkNameUnique(request, { type: 'type', name: typeName }, accessToken);
+      const uniqueType = await equipmentAPI.checkNameUnique(request, { type: 'TYPE', name: typeName }, accessToken);
       expectNoServerError(uniqueType);
-      if (!clientErrorCodes.includes(uniqueType.status)) {
-        expect(Number(uniqueType.data), JSON.stringify(uniqueType.data)).toBe(0);
-      }
+      expectStatusIn(uniqueType, successCodes);
+      expect(Number(uniqueType.data), JSON.stringify(uniqueType.data)).toBe(0);
 
       const typeResponse = await equipmentAPI.createEquipmentType(request, { name: typeName }, accessToken);
       expect(successCodes, JSON.stringify(typeResponse.data)).toContain(typeResponse.status);
@@ -219,51 +219,41 @@ export const runEquipmentAPINew = () => {
       expectNoServerError(updateSubtype);
       expect(updateSubtype.data?.name, JSON.stringify(updateSubtype.data)).toBe(subtypeName);
 
-      const uniqueTypeAfterRename = await equipmentAPI.checkNameUnique(request, { type: 'type', name: typeName }, accessToken);
+      const uniqueTypeAfterRename = await equipmentAPI.checkNameUnique(request, { type: 'TYPE', name: typeName }, accessToken);
       expectNoServerError(uniqueTypeAfterRename);
-      if (!clientErrorCodes.includes(uniqueTypeAfterRename.status)) {
-        expect(Number(uniqueTypeAfterRename.data), JSON.stringify(uniqueTypeAfterRename.data)).toBe(typeId);
-      }
+      expectStatusIn(uniqueTypeAfterRename, successCodes);
+      expect(Number(uniqueTypeAfterRename.data), JSON.stringify(uniqueTypeAfterRename.data)).toBe(typeId);
 
-      const uniqueSubtypeAfterRename = await equipmentAPI.checkNameUnique(request, { type: 'subtype', name: subtypeName }, accessToken);
+      const uniqueSubtypeAfterRename = await equipmentAPI.checkNameUnique(request, { type: 'SUBTYPE', name: subtypeName }, accessToken);
       expectNoServerError(uniqueSubtypeAfterRename);
-      if (!clientErrorCodes.includes(uniqueSubtypeAfterRename.status)) {
-        expect(Number(uniqueSubtypeAfterRename.data), JSON.stringify(uniqueSubtypeAfterRename.data)).toBe(subtypeId);
-      }
+      expectStatusIn(uniqueSubtypeAfterRename, successCodes);
+      expect(Number(uniqueSubtypeAfterRename.data), JSON.stringify(uniqueSubtypeAfterRename.data)).toBe(subtypeId);
 
       const typeById = await equipmentAPI.getEquipmentTypeById(request, typeId as number, accessToken);
       expectNoServerError(typeById);
-      if (!clientErrorCodes.includes(typeById.status)) {
-        expect(successCodes).toContain(typeById.status);
-        expect(typeById.data?.name, JSON.stringify(typeById.data)).toBe(typeName);
-      }
+      expect(successCodes).toContain(typeById.status);
+      expect(typeById.data?.name, JSON.stringify(typeById.data)).toBe(typeName);
 
       const subtypeById = await equipmentAPI.getEquipmentSubtypeById(request, subtypeId as number, accessToken);
       expectNoServerError(subtypeById);
-      if (!clientErrorCodes.includes(subtypeById.status)) {
-        expect(successCodes).toContain(subtypeById.status);
-        expect(subtypeById.data?.name, JSON.stringify(subtypeById.data)).toBe(subtypeName);
-      }
+      expect(successCodes).toContain(subtypeById.status);
+      expect(subtypeById.data?.name, JSON.stringify(subtypeById.data)).toBe(subtypeName);
 
       const noAuthTypeUpdate = await equipmentAPI.updateEquipmentType(request, { id: typeId, name: `${typeName} NoAuth` });
       expectClientError(noAuthTypeUpdate);
 
       const typeAfterNoAuth = await equipmentAPI.getEquipmentTypeById(request, typeId as number, accessToken);
       expectNoServerError(typeAfterNoAuth);
-      if (!clientErrorCodes.includes(typeAfterNoAuth.status)) {
-        expect(successCodes).toContain(typeAfterNoAuth.status);
-        expect(typeAfterNoAuth.data?.name, JSON.stringify(typeAfterNoAuth.data)).toBe(typeName);
-      }
+      expect(successCodes).toContain(typeAfterNoAuth.status);
+      expect(typeAfterNoAuth.data?.name, JSON.stringify(typeAfterNoAuth.data)).toBe(typeName);
 
       const noAuthSubtypeUpdate = await equipmentAPI.updateEquipmentSubtype(request, { id: subtypeId, name: `${subtypeName} NoAuth` });
       expectClientError(noAuthSubtypeUpdate);
 
       const subtypeAfterNoAuth = await equipmentAPI.getEquipmentSubtypeById(request, subtypeId as number, accessToken);
       expectNoServerError(subtypeAfterNoAuth);
-      if (!clientErrorCodes.includes(subtypeAfterNoAuth.status)) {
-        expect(successCodes).toContain(subtypeAfterNoAuth.status);
-        expect(subtypeAfterNoAuth.data?.name, JSON.stringify(subtypeAfterNoAuth.data)).toBe(subtypeName);
-      }
+      expect(successCodes).toContain(subtypeAfterNoAuth.status);
+      expect(subtypeAfterNoAuth.data?.name, JSON.stringify(subtypeAfterNoAuth.data)).toBe(subtypeName);
     });
 
     test('создает оборудование и находит его в пагинации', async ({ request }) => {
@@ -272,9 +262,8 @@ export const runEquipmentAPINew = () => {
 
       const duplicateBefore = await equipmentAPI.checkNameExisting(request, { name: equipmentName }, accessToken);
       expectNoServerError(duplicateBefore);
-      if (!clientErrorCodes.includes(duplicateBefore.status)) {
-        expect(Number(duplicateBefore.data), JSON.stringify(duplicateBefore.data)).toBe(0);
-      }
+      expectStatusIn(duplicateBefore, successCodes);
+      expect(Number(duplicateBefore.data), JSON.stringify(duplicateBefore.data)).toBe(0);
 
       const create = await equipmentAPI.createEquipment(
         request,
@@ -297,10 +286,8 @@ export const runEquipmentAPINew = () => {
 
       const byId = await equipmentAPI.getEquipmentById(request, equipmentId as number, accessToken);
       expectNoServerError(byId);
-      if (!clientErrorCodes.includes(byId.status)) {
-        expect(successCodes).toContain(byId.status);
-        expect(byId.data?.id, JSON.stringify(byId.data)).toBe(equipmentId);
-      }
+      expect(successCodes).toContain(byId.status);
+      expect(byId.data?.id, JSON.stringify(byId.data)).toBe(equipmentId);
 
       const update = await equipmentAPI.updateEquipment(
         request,
@@ -315,7 +302,7 @@ export const runEquipmentAPINew = () => {
         accessToken,
       );
       expectNoServerError(update);
-      if (clientErrorCodes.includes(update.status)) return;
+      expectStatusIn(update, successCodes);
 
       expect(successCodes, JSON.stringify(update.data)).toContain(update.status);
       const updated = await findEquipmentByName(request, updatedEquipmentName, accessToken);
@@ -344,10 +331,8 @@ export const runEquipmentAPINew = () => {
 
       const persistedAfterNoAuth = await equipmentAPI.getEquipmentById(request, equipmentId as number, accessToken);
       expectNoServerError(persistedAfterNoAuth);
-      if (!clientErrorCodes.includes(persistedAfterNoAuth.status)) {
-        expect(successCodes, JSON.stringify(persistedAfterNoAuth.data)).toContain(persistedAfterNoAuth.status);
-        expect(persistedAfterNoAuth.data?.attention, JSON.stringify(persistedAfterNoAuth.data)).toBe(true);
-      }
+      expect(successCodes, JSON.stringify(persistedAfterNoAuth.data)).toContain(persistedAfterNoAuth.status);
+      expect(persistedAfterNoAuth.data?.attention, JSON.stringify(persistedAfterNoAuth.data)).toBe(true);
       equipmentName = updatedEquipmentName;
     });
 
@@ -379,10 +364,8 @@ export const runEquipmentAPINew = () => {
 
       const byTypeOperation = await equipmentAPI.getByTypeOperation(request, typeOperationId as number, accessToken);
       expectNoServerError(byTypeOperation);
-      if (!clientErrorCodes.includes(byTypeOperation.status)) {
-        expect(successCodes).toContain(byTypeOperation.status);
-        expect(getRows<ApiRow>(byTypeOperation.data).some((row) => row.id === equipmentId), JSON.stringify(byTypeOperation.data)).toBe(true);
-      }
+      expect(successCodes).toContain(byTypeOperation.status);
+      expect(getRows<ApiRow>(byTypeOperation.data).some((row) => row.id === equipmentId), JSON.stringify(byTypeOperation.data)).toBe(true);
 
       const byType = await equipmentAPI.getEquipmentPagination(
         request,
@@ -451,7 +434,7 @@ export const runEquipmentAPINew = () => {
 
       const byId = await equipmentAPI.getEquipmentById(request, equipmentId as number, accessToken);
       expectNoServerError(byId);
-      if (!clientErrorCodes.includes(byId.status)) {
+      {
         expect(successCodes).toContain(byId.status);
         const documents = getRows<ApiRow>(byId.data?.documents);
         expect(documents.some((doc) => doc.id === documentId), JSON.stringify(byId.data)).toBe(true);
@@ -461,7 +444,9 @@ export const runEquipmentAPINew = () => {
       const full = await equipmentAPI.getAllEquipment(request, false, accessToken);
       expectNoServerError(light);
       expectNoServerError(full);
-      if (!clientErrorCodes.includes(light.status) && !clientErrorCodes.includes(full.status)) {
+      expectStatusIn(light, successCodes);
+      expectStatusIn(full, successCodes);
+      {
         expect(successCodes).toContain(light.status);
         expect(successCodes).toContain(full.status);
         expect(Array.isArray(light.data), JSON.stringify(light.data)).toBe(true);
@@ -478,7 +463,7 @@ export const runEquipmentAPINew = () => {
         accessToken,
       );
       expectNoServerError(own);
-      if (!clientErrorCodes.includes(own.status)) {
+      {
         expect(successCodes).toContain(own.status);
         const rows = getRows<ApiRow>(own.data);
         if (rows.length) {
@@ -513,11 +498,9 @@ export const runEquipmentAPINew = () => {
 
       const archivedById = await equipmentAPI.getEquipmentById(request, currentEquipmentId, accessToken);
       expectNoServerError(archivedById);
-      if (!clientErrorCodes.includes(archivedById.status)) {
-        expect(successCodes, JSON.stringify(archivedById.data)).toContain(archivedById.status);
-        expect(Number(archivedById.data?.id), JSON.stringify(archivedById.data)).toBe(currentEquipmentId);
-        expect(archivedById.data?.ban, JSON.stringify(archivedById.data)).toBe(true);
-      }
+      expect(successCodes, JSON.stringify(archivedById.data)).toContain(archivedById.status);
+      expect(Number(archivedById.data?.id), JSON.stringify(archivedById.data)).toBe(currentEquipmentId);
+      expect(archivedById.data?.ban, JSON.stringify(archivedById.data)).toBe(true);
 
       expect(await waitForEquipmentAbsentFromActivePagination(request, currentEquipmentId, equipmentName, accessToken)).toBe(true);
 
@@ -574,14 +557,10 @@ export const runEquipmentAPINew = () => {
       const fullAfterArchive = await equipmentAPI.getAllEquipment(request, false, accessToken);
       expectNoServerError(lightAfterArchive);
       expectNoServerError(fullAfterArchive);
-      if (!clientErrorCodes.includes(lightAfterArchive.status)) {
-        expect(successCodes, JSON.stringify(lightAfterArchive.data)).toContain(lightAfterArchive.status);
-        expect(getRows<ApiRow>(lightAfterArchive.data).some((row) => row.id === currentEquipmentId), JSON.stringify(lightAfterArchive.data)).toBe(false);
-      }
-      if (!clientErrorCodes.includes(fullAfterArchive.status)) {
-        expect(successCodes, JSON.stringify(fullAfterArchive.data)).toContain(fullAfterArchive.status);
-        expect(getRows<ApiRow>(fullAfterArchive.data).some((row) => row.id === currentEquipmentId), JSON.stringify(fullAfterArchive.data)).toBe(false);
-      }
+      expect(successCodes, JSON.stringify(lightAfterArchive.data)).toContain(lightAfterArchive.status);
+      expect(getRows<ApiRow>(lightAfterArchive.data).some((row) => row.id === currentEquipmentId), JSON.stringify(lightAfterArchive.data)).toBe(false);
+      expect(successCodes, JSON.stringify(fullAfterArchive.data)).toContain(fullAfterArchive.status);
+      expect(getRows<ApiRow>(fullAfterArchive.data).some((row) => row.id === currentEquipmentId), JSON.stringify(fullAfterArchive.data)).toBe(false);
       equipmentId = undefined;
     });
 
@@ -595,20 +574,15 @@ export const runEquipmentAPINew = () => {
       expectClientError(noAuthArchiveSubtype);
       const activeSubtypeBeforeArchive = await equipmentAPI.getSubtypePagination(request, equipmentPaginationDto({ searchString: subtypeName }), accessToken);
       expectNoServerError(activeSubtypeBeforeArchive);
-      if (!clientErrorCodes.includes(activeSubtypeBeforeArchive.status)) {
-        expect(getRows<ApiRow>(activeSubtypeBeforeArchive.data).some((row) => row.id === currentSubtypeId), JSON.stringify(activeSubtypeBeforeArchive.data)).toBe(true);
-      }
+      expectStatusIn(activeSubtypeBeforeArchive, successCodes);
+      expect(getRows<ApiRow>(activeSubtypeBeforeArchive.data).some((row) => row.id === currentSubtypeId), JSON.stringify(activeSubtypeBeforeArchive.data)).toBe(true);
 
       const archiveSubtype = await equipmentAPI.removeEquipmentSubtype(request, currentSubtypeId, accessToken);
       expectNoServerError(archiveSubtype);
-      if (!clientErrorCodes.includes(archiveSubtype.status)) {
-        expect(successCodes).toContain(archiveSubtype.status);
-      }
+      expect(successCodes).toContain(archiveSubtype.status);
       const archiveType = await equipmentAPI.removeEquipmentType(request, currentTypeId, accessToken);
       expectNoServerError(archiveType);
-      if (!clientErrorCodes.includes(archiveType.status)) {
-        expect(successCodes).toContain(archiveType.status);
-      }
+      expect(successCodes).toContain(archiveType.status);
 
       expect(
         await waitForEquipmentSubtypeAbsentFromActivePagination(request, currentSubtypeId, subtypeName, accessToken),
@@ -647,17 +621,13 @@ export const runEquipmentAPINew = () => {
     test('возвращает справочники и основные пагинации без серверных ошибок', async ({ request }) => {
       const types = await equipmentAPI.getEquipmentTypes(request, accessToken);
       expectNoServerError(types);
-      if (!clientErrorCodes.includes(types.status)) {
-        expect(successCodes).toContain(types.status);
-        expect(Array.isArray(types.data), JSON.stringify(types.data)).toBe(true);
-      }
+      expect(successCodes).toContain(types.status);
+      expect(Array.isArray(types.data), JSON.stringify(types.data)).toBe(true);
 
       const subtypes = await equipmentAPI.getEquipmentSubtypes(request, accessToken);
       expectNoServerError(subtypes);
-      if (!clientErrorCodes.includes(subtypes.status)) {
-        expect(successCodes).toContain(subtypes.status);
-        expect(Array.isArray(subtypes.data), JSON.stringify(subtypes.data)).toBe(true);
-      }
+      expect(successCodes).toContain(subtypes.status);
+      expect(Array.isArray(subtypes.data), JSON.stringify(subtypes.data)).toBe(true);
 
       const allLight = await equipmentAPI.getAllEquipment(request, true, accessToken);
       expectNoServerError(allLight);
@@ -700,10 +670,8 @@ export const runEquipmentAPINew = () => {
         accessToken,
       );
       expectNoServerError(farPage);
-      if (!clientErrorCodes.includes(farPage.status)) {
-        expect(successCodes).toContain(farPage.status);
-        expectPaginationContract(farPage.data, 5);
-      }
+      expect(successCodes).toContain(farPage.status);
+      expectPaginationContract(farPage.data, 5);
     });
 
     test('защитные searchString и name payload не приводят к серверным ошибкам', async ({ request }) => {

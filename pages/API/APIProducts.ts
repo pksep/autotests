@@ -4,7 +4,7 @@ import { ENV } from '../../config';
 import logger from '../../lib/utils/logger';
 
 export class ProductsAPI extends APIPageObject {
-  constructor(page: Page) {
+  constructor(page: Page | null) {
     super(page);
   }
 
