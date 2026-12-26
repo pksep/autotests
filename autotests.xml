@@ -5,10 +5,10 @@
     <cycles t="I">1</cycles>
     <deleted t="I">8</deleted>
     <inserted t="I">8</inserted>
-    <seconds t="F">136.488719674</seconds>
+    <seconds t="F">77.843302332</seconds>
     <version t="S">0.60.0</version>
     <what t="S">judges-summary</what>
-    <when t="T">2026-12-25T23:14:49Z</when>
+    <when t="T">2026-12-26T03:22:43Z</when>
   </f>
   <f>
     <_id t="I">1</_id>
